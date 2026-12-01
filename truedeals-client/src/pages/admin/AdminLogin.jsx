@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
+import Field from '../../components/Field.jsx';
+import { api } from '../../lib/api.js';
+
+export default function AdminLogin() {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError('');
+    if (!form.email.trim() || !form.password) {
+      setError('Enter your email and password');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await api('/admin/login', {
+        method: 'POST',
+        body: { email: form.email.trim(), password: form.password },
+      });
+      navigate('/admin/dashboard', { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <img src="/logo.png" alt="Truedeals" className="mb-3 h-14 w-auto" />
+          <h1 className="text-xl font-semibold text-neutral-900">Admin login</h1>
+          <p className="mt-1 text-sm text-neutral-600">Sign in to manage the store</p>
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate className="card space-y-4 p-6">
+          <Field label="Email">
+            <input
+              type="email"
+              className="input"
+              value={form.email}
+              onChange={setField('email')}
+              autoComplete="username"
+            />
+          </Field>
+
+          <Field label="Password">
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                className="input pr-10"
+                value={form.password}
+                onChange={setField('password')}
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-neutral-500 hover:text-neutral-900"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </Field>
+
+          {error && (
+            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+          )}
+
+          <button type="submit" className="btn-primary w-full" disabled={submitting}>
+            {submitting ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-sm">
+          <Link to="/" className="text-neutral-600 hover:text-neutral-900">Back to shop</Link>
+        </p>
+      </div>
+    </div>
+  );
+}
