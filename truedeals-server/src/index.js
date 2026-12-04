@@ -18,7 +18,7 @@ app.set('trust proxy', 1);
 app.use(helmet());
 app.use(
   cors({
-    origin: ["http://localhost:3000", "https://trendorafind.vercel.app", "https://www.trendorafind.shop"],
+    origin: process.env.CLIENT_URL,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
   })

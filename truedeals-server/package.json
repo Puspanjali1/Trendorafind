@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "seed:admin": "node scripts/seedAdmin.js"
+    "seed:admin": "node scripts/seedAdmin.js",
+    "migrate:statuses": "node scripts/migrateStatuses.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

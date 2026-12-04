@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import Landing from './pages/Landing.jsx';
 import Track from './pages/Track.jsx';
+import ProductDetail from './pages/ProductDetail.jsx';
+import Cart from './pages/Cart.jsx';
 import AdminLogin from './pages/admin/AdminLogin.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Dashboard from './pages/admin/Dashboard.jsx';
@@ -8,6 +10,7 @@ import Products from './pages/admin/Products.jsx';
 import Orders from './pages/admin/Orders.jsx';
 import HelpQueries from './pages/admin/HelpQueries.jsx';
 import Banners from './pages/admin/Banners.jsx';
+import Returns from './pages/admin/Returns.jsx';
 
 function NotFound() {
   return (
@@ -23,6 +26,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/track" element={<Track />} />
+      <Route path="/product/:id" element={<ProductDetail />} />
+      <Route path="/cart" element={<Cart />} />
 
       <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/admin" element={<AdminLayout />}>
@@ -31,6 +36,7 @@ export default function App() {
         <Route path="products" element={<Products />} />
         <Route path="orders" element={<Orders />} />
         <Route path="banners" element={<Banners />} />
+        <Route path="returns" element={<Returns />} />
         <Route path="help" element={<HelpQueries />} />
       </Route>
 

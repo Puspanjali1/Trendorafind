@@ -4,8 +4,8 @@ const BASE = import.meta.env.VITE_API_BASE_URL || '';
 // Paths that handle 401 themselves and should not trigger the global redirect.
 const NO_REDIRECT = ['/admin/me', '/admin/login'];
 
-export async function api(path, { method = 'GET', body, formData } = {}) {
-  const options = { method, credentials: 'include', headers: {} };
+export async function api(path, { method = 'GET', body, formData, headers: extraHeaders = {} } = {}) {
+  const options = { method, credentials: 'include', headers: { ...extraHeaders } };
 
   if (formData) {
     options.body = formData;

@@ -13,11 +13,14 @@ function toPublic(p) {
   return {
     _id: p._id,
     name: p.name,
-    description: p.description,
+    description: p.description ?? '',
+    category: p.category ?? 'General',
     price: p.price,
     originalPrice: p.originalPrice,
     discountPercent: discountPercent(p.price, p.originalPrice),
     imageUrl: p.imageUrl,
+    sizes: p.sizes ?? [],
+    colors: p.colors ?? [],
     isPinned: p.isPinned,
     createdAt: p.createdAt,
   };
@@ -38,7 +41,6 @@ async function deleteFromImageKit(fileId) {
   try {
     await imagekit.deleteFile(fileId);
   } catch (err) {
-    // Log and continue. An orphaned image is less serious than a failed request.
     console.error(`ImageKit delete failed for ${fileId}:`, err.message);
   }
 }
@@ -47,6 +49,15 @@ async function deleteFromImageKit(fileId) {
 export async function listPublic(req, res) {
   const products = await Product.find().sort({ isPinned: -1, createdAt: -1 }).lean();
   res.json(products.map(toPublic));
+}
+
+// GET /api/products/:id (public)
+export async function getOne(req, res) {
+  const product = await Product.findById(req.params.id).lean();
+  if (!product) {
+    return res.status(404).json({ message: 'Product not found' });
+  }
+  res.json(toPublic(product));
 }
 
 // GET /api/admin/products
@@ -62,6 +73,7 @@ export async function create(req, res) {
   }
 
   const data = req.validated;
+  const category = data.category ?? 'General';
   const image = await uploadToImageKit(req.file);
 
   const product = await Product.create({
@@ -69,6 +81,10 @@ export async function create(req, res) {
     description: data.description,
     price: data.price,
     originalPrice: data.originalPrice ?? null,
+    category,
+    // Sizes only apply to clothing.
+    sizes: category === 'Fashion' ? data.sizes ?? [] : [],
+    colors: data.colors ?? [],
     imageUrl: image.url,
     imageKitFileId: image.fileId,
     isPinned: false,
@@ -89,6 +105,13 @@ export async function update(req, res) {
   if (data.description !== undefined) product.description = data.description;
   if (data.price !== undefined) product.price = data.price;
   if (data.originalPrice !== undefined) product.originalPrice = data.originalPrice;
+  if (data.category !== undefined) product.category = data.category;
+
+  if (data.sizes !== undefined || data.category !== undefined) {
+    const category = data.category ?? product.category;
+    product.sizes = category === 'Fashion' ? data.sizes ?? product.sizes : [];
+  }
+  if (data.colors !== undefined) product.colors = data.colors;
 
   let oldFileId = null;
   if (req.file) {

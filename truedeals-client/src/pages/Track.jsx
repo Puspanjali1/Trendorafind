@@ -4,10 +4,12 @@ import Header from '../components/Header.jsx';
 import Field from '../components/Field.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import ReturnBadge from '../components/ReturnBadge.jsx';
 import OrderTimeline from '../components/OrderTimeline.jsx';
 import useNow from '../hooks/useNow.js';
 import { api } from '../lib/api.js';
 import { formatCountdown, formatDateTime, formatINR } from '../lib/format.js';
+import { orderItems, variantLabel } from '../lib/orders.js';
 
 const EXPIRED_MESSAGE =
   'You cannot cancel this order now. The 2-hour cancellation period has expired.';
@@ -25,10 +27,18 @@ export default function Track() {
   const [order, setOrder] = useState(null); // full details for one order
   const [orders, setOrders] = useState(null); // list from a mobile number lookup
 
+  // Cancel dialog
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelMobile, setCancelMobile] = useState('');
   const [cancelError, setCancelError] = useState('');
   const [cancelling, setCancelling] = useState(false);
+
+  // Return dialog
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnMobile, setReturnMobile] = useState('');
+  const [returnReason, setReturnReason] = useState('');
+  const [returnError, setReturnError] = useState('');
+  const [returning, setReturning] = useState(false);
 
   const now = useNow(1000);
 
@@ -88,6 +98,7 @@ export default function Track() {
     }
   }
 
+  // ----- Cancel -----
   function openCancel() {
     setCancelMobile('');
     setCancelError('');
@@ -118,11 +129,46 @@ export default function Track() {
     }
   }
 
-  // The button is active only when the server allows cancellation AND the countdown
-  // on this device has not reached zero. The server enforces the rule either way.
-  const msLeft = order ? new Date(order.cancelDeadline).getTime() - now : 0;
-  const canCancel = Boolean(order?.canCancel) && msLeft > 0;
-  const showExpired = order?.status === 'Pending' && !canCancel;
+  // ----- Return -----
+  function openReturn() {
+    setReturnMobile('');
+    setReturnReason('');
+    setReturnError('');
+    setReturnOpen(true);
+  }
+
+  async function confirmReturn(e) {
+    e.preventDefault();
+    if (!MOBILE_RE.test(returnMobile.trim())) {
+      setReturnError('Enter the mobile number used for this order');
+      return;
+    }
+
+    setReturning(true);
+    setReturnError('');
+    try {
+      const data = await api(`/orders/${order.orderId}/return`, {
+        method: 'POST',
+        body: { mobileNumber: returnMobile.trim(), reason: returnReason.trim() || undefined },
+      });
+      toast.success(data.message);
+      setReturnOpen(false);
+      await fetchOrderById(order.orderId);
+    } catch (err) {
+      setReturnError(err.message);
+    } finally {
+      setReturning(false);
+    }
+  }
+
+  // Cancel: only while Ordered, and only while the 2-hour countdown on this device is still running.
+  const cancelMsLeft = order ? new Date(order.cancelDeadline).getTime() - now : 0;
+  const canCancel = Boolean(order?.canCancel) && cancelMsLeft > 0;
+  const showExpired = order?.status === 'Ordered' && !canCancel;
+
+  // Return: only for delivered orders inside the 24-hour window, with no return yet.
+  const returnMsLeft = order?.returnDeadline ? new Date(order.returnDeadline).getTime() - now : 0;
+  const canReturn = Boolean(order?.canReturn) && returnMsLeft > 0;
 
   return (
     <div className="min-h-screen bg-white">
@@ -241,15 +287,20 @@ export default function Track() {
 
             <OrderTimeline status={order.status} />
 
-            <div className="flex gap-4 rounded-md border border-neutral-200 p-3">
-              <img src={order.productImage} alt={order.productName} className="h-20 w-20 flex-shrink-0 rounded object-cover" />
-              <div className="min-w-0 space-y-1">
-                <p className="font-medium text-neutral-900">{order.productName}</p>
-                <p className="text-sm text-neutral-600">
-                  Quantity: {order.quantity} × {formatINR(order.priceAtPurchase)}
-                </p>
-                <p className="text-sm font-semibold text-neutral-900">Total: {formatINR(order.totalPrice)}</p>
-              </div>
+            <div className="space-y-3">
+              {orderItems(order).map((item, idx) => (
+                <div key={idx} className="flex gap-4 rounded-md border border-neutral-200 p-3">
+                  <img src={item.productImage} alt={item.productName} className="h-20 w-20 flex-shrink-0 rounded object-cover" />
+                  <div className="min-w-0 space-y-1">
+                    <p className="break-words font-medium text-neutral-900">{item.productName}</p>
+                    {variantLabel(item) && <p className="text-sm text-neutral-600">{variantLabel(item)}</p>}
+                    <p className="text-sm text-neutral-600">
+                      Quantity: {item.quantity} × {formatINR(item.priceAtPurchase)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+              <p className="text-sm font-semibold text-neutral-900">Total: {formatINR(order.totalPrice)}</p>
             </div>
 
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -263,12 +314,18 @@ export default function Track() {
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-neutral-500">Delivery address</dt>
-                <dd className="font-medium">{order.address}</dd>
+                <dd className="font-medium">{order.address}{order.pincode ? ` — ${order.pincode}` : ''}</dd>
               </div>
               {order.confirmedAt && order.status !== 'Cancelled' && (
                 <div>
                   <dt className="text-neutral-500">Confirmed on</dt>
                   <dd className="font-medium">{formatDateTime(order.confirmedAt)}</dd>
+                </div>
+              )}
+              {order.deliveredAt && (
+                <div>
+                  <dt className="text-neutral-500">Delivered on</dt>
+                  <dd className="font-medium">{formatDateTime(order.deliveredAt)}</dd>
                 </div>
               )}
               {order.status === 'Cancelled' && (
@@ -279,12 +336,13 @@ export default function Track() {
               )}
             </dl>
 
-            {order.status === 'Pending' && (
+            {/* Cancel: while the order is still Ordered */}
+            {order.status === 'Ordered' && (
               <div className="border-t border-neutral-200 pt-5">
                 {canCancel ? (
                   <div className="space-y-3">
                     <p className="text-sm text-neutral-600">
-                      You can cancel this order for the next {formatCountdown(msLeft)}.
+                      You can cancel this order for the next {formatCountdown(cancelMsLeft)}.
                     </p>
                     <button type="button" className="btn-danger w-full sm:w-auto" onClick={openCancel}>
                       Cancel order
@@ -302,10 +360,35 @@ export default function Track() {
                 )}
               </div>
             )}
+
+            {/* Return: after delivery, within 24 hours. The button disappears once the window closes. */}
+            {order.returnRequest && (
+              <div className="space-y-2 border-t border-neutral-200 pt-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-neutral-600">Return status:</span>
+                  <ReturnBadge status={order.returnRequest.status} />
+                </div>
+                {order.returnRequest.reason && (
+                  <p className="text-sm text-neutral-600">Reason: {order.returnRequest.reason}</p>
+                )}
+              </div>
+            )}
+
+            {canReturn && (
+              <div className="space-y-3 border-t border-neutral-200 pt-5">
+                <p className="text-sm text-neutral-600">
+                  You can return this item for the next {formatCountdown(returnMsLeft)}.
+                </p>
+                <button type="button" className="btn-secondary w-full sm:w-auto" onClick={openReturn}>
+                  Return order
+                </button>
+              </div>
+            )}
           </section>
         )}
       </main>
 
+      {/* Cancel dialog */}
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this order?" maxWidth="max-w-md">
         <form onSubmit={confirmCancel} noValidate className="space-y-4">
           <p className="text-sm text-neutral-700">
@@ -330,6 +413,44 @@ export default function Track() {
             </button>
             <button type="submit" className="btn-danger" disabled={cancelling}>
               {cancelling ? 'Cancelling…' : 'Yes, cancel order'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Return dialog */}
+      <Modal open={returnOpen} onClose={() => setReturnOpen(false)} title="Return this order?" maxWidth="max-w-md">
+        <form onSubmit={confirmReturn} noValidate className="space-y-4">
+          <p className="text-sm text-neutral-700">
+            Enter the mobile number used for order <span className="font-mono">{order?.orderId}</span> and,
+            if you like, tell us why you're returning it. Returns are accepted within 24 hours of delivery.
+          </p>
+          <Field label="Mobile number" error={returnError}>
+            <input
+              className="input"
+              inputMode="numeric"
+              maxLength={10}
+              value={returnMobile}
+              onChange={(e) => {
+                setReturnMobile(e.target.value);
+                setReturnError('');
+              }}
+            />
+          </Field>
+          <Field label="Reason (optional)">
+            <textarea
+              className="input min-h-[88px]"
+              maxLength={500}
+              value={returnReason}
+              onChange={(e) => setReturnReason(e.target.value)}
+            />
+          </Field>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" className="btn-secondary" onClick={() => setReturnOpen(false)} disabled={returning}>
+              Keep order
+            </button>
+            <button type="submit" className="btn-primary" disabled={returning}>
+              {returning ? 'Submitting…' : 'Request return'}
             </button>
           </div>
         </form>

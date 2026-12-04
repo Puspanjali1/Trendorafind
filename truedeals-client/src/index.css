@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Hides the scrollbar on the category bar while keeping it swipeable. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @layer base {
   /* Stops any wide element from pushing the page sideways on phones. */
   html,

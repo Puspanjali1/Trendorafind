@@ -6,11 +6,12 @@ import ConfirmModal from '../../components/ConfirmModal.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { api } from '../../lib/api.js';
 import { formatDateTime, formatINR } from '../../lib/format.js';
+import { orderItems, variantLabel } from '../../lib/orders.js';
 
-const STATUSES = ['Pending', 'Confirmed', 'Dispatched', 'Delivered', 'Cancelled'];
+const STATUSES = ['Ordered', 'Confirmed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
-// Options in the status dropdown. Pending is shown but cannot be selected again.
-const ADMIN_OPTIONS = ['Pending', 'Confirmed', 'Dispatched', 'Delivered', 'Cancelled'];
+// Options in the status dropdown. "Ordered" is shown but cannot be selected again.
+const ADMIN_OPTIONS = ['Ordered', 'Confirmed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
 // Shows a badge for cancelled orders, otherwise a dropdown to change the status.
 function StatusControl({ order, saving, onChange }) {
@@ -29,7 +30,7 @@ function StatusControl({ order, saving, onChange }) {
         <option
           key={s}
           value={s}
-          disabled={s === 'Pending' || (s === 'Cancelled' && order.status === 'Delivered')}
+          disabled={s === 'Ordered' || (s === 'Cancelled' && order.status === 'Delivered')}
         >
           {s}
         </option>
@@ -248,16 +249,22 @@ export default function Orders() {
             </div>
             <div className="sm:col-span-2">
               <dt className="text-neutral-500">Delivery address</dt>
-              <dd className="font-medium break-words">{details.address}</dd>
+              <dd className="font-medium break-words">{details.address}{details.pincode ? ` — ${details.pincode}` : ''}</dd>
             </div>
-            <div className="flex gap-4 rounded-md border border-neutral-200 p-3 sm:col-span-2">
-              <img src={details.productImage} alt="" className="h-16 w-16 flex-shrink-0 rounded object-cover" />
-              <div className="min-w-0">
-                <p className="font-medium">{details.productName}</p>
-                <p className="text-neutral-600">
-                  {details.quantity} × {formatINR(details.priceAtPurchase)} = {formatINR(details.totalPrice)}
-                </p>
-              </div>
+            <div className="space-y-3 sm:col-span-2">
+              {orderItems(details).map((item, idx) => (
+                <div key={idx} className="flex gap-4 rounded-md border border-neutral-200 p-3">
+                  <img src={item.productImage} alt="" className="h-16 w-16 flex-shrink-0 rounded object-cover" />
+                  <div className="min-w-0">
+                    <p className="break-words font-medium">{item.productName}</p>
+                    {variantLabel(item) && <p className="text-sm text-neutral-600">{variantLabel(item)}</p>}
+                    <p className="text-neutral-600">
+                      {item.quantity} × {formatINR(item.priceAtPurchase)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+              <p className="text-right font-semibold">Total: {formatINR(details.totalPrice)}</p>
             </div>
             {details.confirmedAt && (
               <div>

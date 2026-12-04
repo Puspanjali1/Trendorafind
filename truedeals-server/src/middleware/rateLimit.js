@@ -15,3 +15,12 @@ export const sensitiveLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many requests. Please slow down and try again.' },
 });
+
+// Cart actions happen often (every +/- click), so this limit is higher.
+export const cartLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many cart updates. Please slow down.' },
+});

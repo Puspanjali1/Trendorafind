@@ -2,9 +2,9 @@ import cron from 'node-cron';
 import Order from '../models/Order.js';
 import { CANCEL_WINDOW_MS } from '../utils/constants.js';
 
-// Runs every minute. Only Pending orders are touched, so Cancelled, Confirmed,
-// Dispatched, and Delivered orders are never overwritten.
-// The job is idempotent, so running it more than once is harmless.
+// Runs every minute. Orders still "Ordered" after the 2-hour window become "Confirmed".
+// Only Ordered orders are touched, so cancelled and later-stage orders are never changed.
+// Running it more than once is harmless.
 export function startConfirmationJob() {
   cron.schedule('* * * * *', async () => {
     try {
@@ -12,7 +12,7 @@ export function startConfirmationJob() {
       const cutoff = new Date(now.getTime() - CANCEL_WINDOW_MS);
 
       const result = await Order.updateMany(
-        { status: 'Pending', createdAt: { $lte: cutoff } },
+        { status: 'Ordered', createdAt: { $lte: cutoff } },
         { $set: { status: 'Confirmed', confirmedAt: now, statusUpdatedAt: now } }
       );
 

@@ -1,37 +1,38 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, Copy } from 'lucide-react';
+import toast from 'react-hot-toast';
 import Modal from './Modal.jsx';
 import Field from './Field.jsx';
+import VariantPicker from './VariantPicker.jsx';
+import OrderSuccess from './OrderSuccess.jsx';
 import { api } from '../lib/api.js';
 import { formatINR } from '../lib/format.js';
+import { variantError } from '../lib/variants.js';
 
-const EMPTY_FORM = { customerName: '', mobileNumber: '', address: '', quantity: '1' };
+const EMPTY_FORM = { customerName: '', mobileNumber: '', address: '', pincode: '' };
 
 // Mirrors the server rules so the customer sees problems before submitting.
-// The server still validates everything.
-function validate(form) {
+function validate(form, quantity) {
   const errors = {};
   if (form.customerName.trim().length < 2) errors.customerName = 'Enter your full name';
-  if (!/^[6-9]\d{9}$/.test(form.mobileNumber.trim())) {
-    errors.mobileNumber = 'Enter a valid 10-digit mobile number';
-  }
+  if (!/^[6-9]\d{9}$/.test(form.mobileNumber.trim())) errors.mobileNumber = 'Enter a valid 10-digit mobile number';
   if (form.address.trim().length < 10) errors.address = 'Enter your full delivery address';
-  const qty = Number(form.quantity);
-  if (!Number.isInteger(qty) || qty < 1 || qty > 10) errors.quantity = 'Quantity must be 1 to 10';
+  if (!/^\d{6}$/.test(form.pincode.trim())) errors.pincode = 'Enter a valid 6-digit pincode';
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) errors.quantity = 'Quantity must be 1 to 10';
   return errors;
 }
 
-export default function OrderModal({ product, onClose }) {
+export default function OrderModal({ product, onClose, initialQuantity = 1, initialSize = '', initialColor = '', onPlaced }) {
   const [form, setForm] = useState(EMPTY_FORM);
+  const [quantity, setQuantity] = useState(String(initialQuantity));
+  const [size, setSize] = useState(initialSize);
+  const [color, setColor] = useState(initialColor);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
-  const [copied, setCopied] = useState(false);
 
-  const quantity = Number(form.quantity) || 0;
-  const total = product.price * quantity;
+  const qty = Number(quantity) || 0;
+  const total = product.price * qty;
 
   const setField = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -42,7 +43,9 @@ export default function OrderModal({ product, onClose }) {
     e.preventDefault();
     setServerError('');
 
-    const found = validate(form);
+    const found = validate(form, qty);
+    const variantMsg = variantError(product, size, color);
+    if (variantMsg) found.variant = variantMsg;
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -54,51 +57,32 @@ export default function OrderModal({ product, onClose }) {
           customerName: form.customerName.trim(),
           mobileNumber: form.mobileNumber.trim(),
           address: form.address.trim(),
+          pincode: form.pincode.trim(),
           productId: product._id,
-          quantity: Number(form.quantity),
+          quantity: qty,
+          size,
+          color,
         },
       });
       setResult(data);
+      onPlaced?.(data);
     } catch (err) {
       setServerError(err.message);
+      toast.error(err.message);
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function copyOrderId() {
-    try {
-      await navigator.clipboard.writeText(result.orderId);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
     }
   }
 
   if (result) {
     return (
       <Modal open onClose={onClose} title="Order placed">
-        <div className="space-y-4 text-center">
-          <p className="text-sm text-neutral-600">
-            Thank you. Your order has been received. Keep this Order ID to track your order.
-          </p>
-          <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-5">
-            <p className="text-xs uppercase tracking-wide text-neutral-500">Order ID</p>
-            <p className="mt-1 font-mono text-xl font-semibold text-neutral-900">{result.orderId}</p>
-            <button type="button" onClick={copyOrderId} className="btn-secondary mt-3 !py-1.5 text-xs">
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? 'Copied' : 'Copy Order ID'}
-            </button>
-          </div>
-          <p className="text-sm text-neutral-700">
-            Total: <span className="font-semibold">{formatINR(result.totalPrice)}</span>
-          </p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link to="/track" onClick={onClose} className="btn-primary">Track your order</Link>
-            <button type="button" className="btn-secondary" onClick={onClose}>Continue shopping</button>
-          </div>
-        </div>
+        <OrderSuccess
+          orderId={result.orderId}
+          totalPrice={result.totalPrice}
+          itemCount={result.itemCount}
+          onClose={onClose}
+        />
       </Modal>
     );
   }
@@ -107,18 +91,33 @@ export default function OrderModal({ product, onClose }) {
     <Modal open onClose={onClose} title={`Order: ${product.name}`}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="flex items-center gap-3 rounded-md bg-neutral-50 p-3">
-          <img src={product.imageUrl} alt="" className="h-14 w-14 rounded object-cover" />
+          <img src={product.imageUrl} alt="" className="h-14 w-14 flex-shrink-0 rounded object-cover" />
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{product.name}</p>
             <p className="text-sm text-neutral-600">{formatINR(product.price)} each</p>
           </div>
         </div>
 
+        <VariantPicker
+          product={product}
+          size={size}
+          color={color}
+          onSize={(s) => {
+            setSize(s);
+            setErrors((prev) => ({ ...prev, variant: undefined }));
+          }}
+          onColor={(c) => {
+            setColor(c);
+            setErrors((prev) => ({ ...prev, variant: undefined }));
+          }}
+          error={errors.variant}
+        />
+
         <Field label="Full name" error={errors.customerName}>
-          <input className="input mt-0" value={form.customerName} onChange={setField('customerName')} autoComplete="name" />
+          <input className="input" value={form.customerName} onChange={setField('customerName')} autoComplete="name" />
         </Field>
 
-        <Field label="Mobile number" error={errors.mobileNumber} hint="We use this to match your order when you track it.">
+        <Field label="Mobile number" error={errors.mobileNumber} hint="Used to find your order when you track it.">
           <input className="input" inputMode="numeric" maxLength={10} value={form.mobileNumber} onChange={setField('mobileNumber')} autoComplete="tel" />
         </Field>
 
@@ -126,8 +125,12 @@ export default function OrderModal({ product, onClose }) {
           <textarea className="input min-h-[88px]" value={form.address} onChange={setField('address')} autoComplete="street-address" />
         </Field>
 
+        <Field label="Pincode" error={errors.pincode}>
+          <input className="input" inputMode="numeric" maxLength={6} value={form.pincode} onChange={setField('pincode')} autoComplete="postal-code" />
+        </Field>
+
         <Field label="Quantity" error={errors.quantity}>
-          <select className="input" value={form.quantity} onChange={setField('quantity')}>
+          <select className="input" value={quantity} onChange={(e) => setQuantity(e.target.value)}>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}

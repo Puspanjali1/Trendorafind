@@ -13,3 +13,9 @@ export const uploadImage = multer({
     cb(null, true);
   },
 }).single('image');
+
+// Short voice-search recordings (a few seconds of audio).
+export const uploadAudio = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single('audio');

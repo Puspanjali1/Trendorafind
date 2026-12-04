@@ -1,28 +1,31 @@
-const STEPS = ['Pending', 'Confirmed', 'Dispatched', 'Delivered'];
+const STEPS = ['Ordered', 'Confirmed', 'Shipped', 'Out for Delivery', 'Delivered'];
 
-// Dots joined by a line. The line turns green up to the current step.
+// Dots joined by a line. The line turns green up to the current stage.
 export default function OrderTimeline({ status }) {
   if (status === 'Cancelled') {
-    return (
-      <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
-        This order was cancelled.
-      </p>
-    );
+    return <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">This order was cancelled.</p>;
   }
 
+  const n = STEPS.length;
   const current = STEPS.indexOf(status);
-  // The line runs from the first dot's centre to the last dot's centre (12.5% to 87.5%, a 75% span).
-  const fillPercent = current > 0 ? (current / (STEPS.length - 1)) * 75 : 0;
+  // Each dot sits in the centre of its column, so the line runs from the first
+  // dot's centre to the last dot's centre.
+  const edge = 50 / n; // % from each side to the first/last dot centre
+  const span = 100 - 2 * edge;
+  const fill = current > 0 ? (current / (n - 1)) * span : 0;
 
   return (
     <div className="relative">
-      <div className="absolute left-[12.5%] right-[12.5%] top-[5px] h-[3px] rounded-full bg-neutral-200" />
       <div
-        className="absolute left-[12.5%] top-[5px] h-[3px] rounded-full bg-green-500 transition-all duration-500"
-        style={{ width: `${fillPercent}%` }}
+        className="absolute top-[5px] h-[3px] rounded-full bg-neutral-200"
+        style={{ left: `${edge}%`, right: `${edge}%` }}
+      />
+      <div
+        className="absolute top-[5px] h-[3px] rounded-full bg-green-500 transition-all duration-500"
+        style={{ left: `${edge}%`, width: `${fill}%` }}
       />
 
-      <ol className="relative grid grid-cols-4">
+      <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         {STEPS.map((step, i) => {
           const done = i <= current;
           return (
@@ -33,7 +36,7 @@ export default function OrderTimeline({ status }) {
                 }`}
                 aria-hidden="true"
               />
-              <span className={`text-xs sm:text-sm ${done ? 'font-medium text-neutral-900' : 'text-neutral-500'}`}>
+              <span className={`text-[11px] leading-tight sm:text-sm ${done ? 'font-medium text-neutral-900' : 'text-neutral-500'}`}>
                 {step}
               </span>
             </li>

@@ -1,10 +1,18 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import Cart from '../models/Cart.js';
 import { generateOrderId } from '../utils/orderId.js';
-import { CANCEL_WINDOW_MS, ORDER_ID_RE } from '../utils/constants.js';
+import { resolveVariant } from '../utils/variants.js';
+import {
+  CANCEL_WINDOW_MS,
+  RETURN_WINDOW_MS,
+  ORDER_ID_RE,
+  ORDER_STATUSES,
+} from '../utils/constants.js';
 
 const CANCEL_EXPIRED_MSG =
   'You cannot cancel this order now. The 2-hour cancellation period has expired.';
+const CART_ID_RE = /^[0-9a-f-]{36}$/i;
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -21,13 +29,70 @@ async function createWithUniqueId(fields, attempts = 3) {
   }
 }
 
+// Order lines. Older orders stored a single product in the summary fields, so fall back to those.
+function itemsOf(o) {
+  if (o.items?.length) return o.items;
+  return [
+    {
+      productId: o.productId,
+      productName: o.productName,
+      productImage: o.productImage,
+      quantity: o.quantity,
+      priceAtPurchase: o.priceAtPurchase,
+      size: '',
+      color: '',
+    },
+  ];
+}
+
+// Summary fields kept on the order so lists and older screens still work.
+function summarize(items) {
+  const first = items[0];
+  return {
+    productId: first.productId,
+    productName: items.length === 1 ? first.productName : `${first.productName} +${items.length - 1} more`,
+    productImage: first.productImage,
+    quantity: items.reduce((sum, i) => sum + i.quantity, 0),
+    priceAtPurchase: first.priceAtPurchase,
+    totalPrice: items.reduce((sum, i) => sum + i.priceAtPurchase * i.quantity, 0),
+  };
+}
+
+async function placeOrder({ customerName, mobileNumber, address, pincode, items }) {
+  return createWithUniqueId({
+    customerName,
+    mobileNumber,
+    address,
+    pincode,
+    items,
+    status: 'Ordered',
+    ...summarize(items),
+  });
+}
+
+// What the customer sees right after placing an order.
+function receipt(order) {
+  return {
+    orderId: order.orderId,
+    status: order.status,
+    totalPrice: order.totalPrice,
+    itemCount: order.items.length,
+    createdAt: order.createdAt,
+  };
+}
+
 // Full details for one order. Shown when the customer looks up an Order ID.
 function toCustomerView(o) {
   const cancelDeadline = new Date(new Date(o.createdAt).getTime() + CANCEL_WINDOW_MS);
+  const returnDeadline = o.deliveredAt
+    ? new Date(new Date(o.deliveredAt).getTime() + RETURN_WINDOW_MS)
+    : null;
   return {
     orderId: o.orderId,
     customerName: o.customerName,
     address: o.address,
+    pincode: o.pincode ?? '',
+    items: itemsOf(o),
     productName: o.productName,
     productImage: o.productImage,
     quantity: o.quantity,
@@ -38,8 +103,16 @@ function toCustomerView(o) {
     confirmedAt: o.confirmedAt,
     cancelledAt: o.cancelledAt,
     statusUpdatedAt: o.statusUpdatedAt,
+    deliveredAt: o.deliveredAt,
+    returnRequest: o.returnRequest ?? null,
     cancelDeadline,
-    canCancel: o.status === 'Pending' && Date.now() < cancelDeadline.getTime(),
+    canCancel: o.status === 'Ordered' && Date.now() < cancelDeadline.getTime(),
+    returnDeadline,
+    canReturn:
+      o.status === 'Delivered' &&
+      !o.returnRequest &&
+      Boolean(returnDeadline) &&
+      Date.now() < returnDeadline.getTime(),
   };
 }
 
@@ -56,9 +129,9 @@ function toSummary(o) {
   };
 }
 
-// POST /api/orders (public)
+// POST /api/orders (public). One product, with size and color where the product has them.
 export async function create(req, res) {
-  const { customerName, mobileNumber, address, productId, quantity } = req.validated;
+  const { customerName, mobileNumber, address, pincode, productId, quantity, size, color } = req.validated;
 
   // The price comes from the database, never from the request body.
   const product = await Product.findById(productId).lean();
@@ -66,25 +139,77 @@ export async function create(req, res) {
     return res.status(404).json({ message: 'This product is no longer available' });
   }
 
-  const order = await createWithUniqueId({
+  const variant = resolveVariant(product, { size, color });
+  if (variant.error) {
+    return res.status(400).json({ message: variant.error });
+  }
+
+  const order = await placeOrder({
     customerName,
     mobileNumber,
     address,
-    productId: product._id,
-    productName: product.name,
-    productImage: product.imageUrl,
-    quantity,
-    priceAtPurchase: product.price,
-    totalPrice: product.price * quantity,
-    status: 'Pending',
+    pincode,
+    items: [
+      {
+        productId: product._id,
+        productName: product.name,
+        productImage: product.imageUrl,
+        quantity,
+        priceAtPurchase: product.price,
+        size: variant.size,
+        color: variant.color,
+      },
+    ],
   });
 
-  res.status(201).json({
-    orderId: order.orderId,
-    status: order.status,
-    totalPrice: order.totalPrice,
-    createdAt: order.createdAt,
-  });
+  res.status(201).json(receipt(order));
+}
+
+// POST /api/orders/from-cart (public). Places one order for everything in the cart.
+export async function createFromCart(req, res) {
+  const cartId = req.get('X-Cart-Id');
+  if (!cartId || !CART_ID_RE.test(cartId)) {
+    return res.status(400).json({ message: 'Your cart could not be found. Please refresh the page.' });
+  }
+
+  const { customerName, mobileNumber, address, pincode } = req.validated;
+
+  const cart = await Cart.findOne({ cartId }).lean();
+  const lines = cart?.items ?? [];
+  if (lines.length === 0) {
+    return res.status(400).json({ message: 'Your cart is empty' });
+  }
+
+  const products = await Product.find({ _id: { $in: lines.map((l) => l.productId) } }).lean();
+  const byId = new Map(products.map((p) => [String(p._id), p]));
+
+  const items = [];
+  for (const line of lines) {
+    const p = byId.get(String(line.productId));
+    if (!p) {
+      return res.status(409).json({
+        message: 'An item in your cart is no longer available. Please remove it and try again.',
+      });
+    }
+    const variant = resolveVariant(p, { size: line.size, color: line.color });
+    if (variant.error) {
+      return res.status(409).json({ message: `${p.name}: ${variant.error}` });
+    }
+    items.push({
+      productId: p._id,
+      productName: p.name,
+      productImage: p.imageUrl,
+      quantity: line.quantity,
+      priceAtPurchase: p.price,
+      size: variant.size,
+      color: variant.color,
+    });
+  }
+
+  const order = await placeOrder({ customerName, mobileNumber, address, pincode, items });
+  await Cart.updateOne({ cartId }, { $set: { items: [] } });
+
+  res.status(201).json(receipt(order));
 }
 
 // POST /api/orders/track (public). Body has EITHER orderId OR mobileNumber.
@@ -109,6 +234,7 @@ export async function track(req, res) {
 }
 
 // POST /api/orders/:orderId/cancel (public). Needs the mobile number to confirm ownership.
+// Only allowed while the order is still "Ordered" and within the 2-hour window.
 export async function cancel(req, res) {
   const { orderId } = req.params;
   if (!ORDER_ID_RE.test(orderId)) {
@@ -119,9 +245,9 @@ export async function cancel(req, res) {
   const now = new Date();
   const cutoff = new Date(now.getTime() - CANCEL_WINDOW_MS);
 
-  // A single conditional update, so a cancel and the auto-confirm job cannot both win.
+  // A single conditional update, so a cancel and an admin confirmation cannot both win.
   const result = await Order.updateOne(
-    { orderId, mobileNumber, status: 'Pending', createdAt: { $gt: cutoff } },
+    { orderId, mobileNumber, status: 'Ordered', createdAt: { $gt: cutoff } },
     { $set: { status: 'Cancelled', cancelledAt: now, statusUpdatedAt: now } }
   );
 
@@ -133,12 +259,57 @@ export async function cancel(req, res) {
   if (!order) {
     return res.status(404).json({ message: 'No order matches this Order ID and mobile number' });
   }
-  if (order.status !== 'Pending') {
+  if (order.status !== 'Ordered') {
     return res.status(409).json({
-      message: `This order is already ${order.status.toLowerCase()} and cannot be cancelled`,
+      message: `This order is already ${order.status.toLowerCase()} and can no longer be cancelled`,
     });
   }
   return res.status(403).json({ message: CANCEL_EXPIRED_MSG });
+}
+
+// POST /api/orders/:orderId/return (public). Needs the mobile number to confirm ownership.
+// Allowed only for Delivered orders, within 24 hours of delivery, and only once per order.
+export async function requestReturn(req, res) {
+  const { orderId } = req.params;
+  if (!ORDER_ID_RE.test(orderId)) {
+    return res.status(400).json({ message: 'Invalid order ID' });
+  }
+
+  const { mobileNumber, reason } = req.validated;
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - RETURN_WINDOW_MS);
+
+  // A single conditional update, so two simultaneous requests cannot both succeed.
+  const result = await Order.updateOne(
+    {
+      orderId,
+      mobileNumber,
+      status: 'Delivered',
+      deliveredAt: { $gt: cutoff },
+      returnRequest: null,
+    },
+    {
+      $set: {
+        returnRequest: { status: 'Requested', reason: reason ?? '', requestedAt: now, updatedAt: now },
+      },
+    }
+  );
+
+  if (result.modifiedCount === 1) {
+    return res.status(201).json({ message: 'Your return request has been submitted', status: 'Requested' });
+  }
+
+  const order = await Order.findOne({ orderId, mobileNumber }).lean();
+  if (!order) {
+    return res.status(404).json({ message: 'No order matches this Order ID and mobile number' });
+  }
+  if (order.returnRequest) {
+    return res.status(409).json({ message: 'A return has already been requested for this order' });
+  }
+  if (order.status !== 'Delivered') {
+    return res.status(409).json({ message: 'Only delivered orders can be returned' });
+  }
+  return res.status(403).json({ message: 'The 24-hour return window has closed for this order' });
 }
 
 // GET /api/admin/orders?status=&search=
@@ -157,7 +328,7 @@ export async function listAdmin(req, res) {
 }
 
 // PATCH /api/admin/orders/:id/status  body: { status }
-// Admins can cancel at any time, except after delivery.
+// Cancelled and Delivered orders are final. Delivered orders cannot be cancelled.
 export async function updateStatus(req, res) {
   const order = await Order.findById(req.params.id);
   if (!order) {
@@ -175,11 +346,15 @@ export async function updateStatus(req, res) {
   const now = new Date();
   order.status = status;
   order.statusUpdatedAt = now;
-  if (status === 'Confirmed' && !order.confirmedAt) {
+  // Any move past Ordered counts as confirmation, so record the time once.
+  if (!order.confirmedAt) {
     order.confirmedAt = now;
   }
   if (status === 'Cancelled') {
     order.cancelledAt = now;
+  }
+  if (status === 'Delivered' && !order.deliveredAt) {
+    order.deliveredAt = now; // starts the 24-hour return window
   }
 
   await order.save();
@@ -187,17 +362,72 @@ export async function updateStatus(req, res) {
 }
 
 // GET /api/admin/stats
+// totalOrders counts only orders not yet confirmed (still "Ordered").
 export async function stats(req, res) {
-  const [totalProducts, rows] = await Promise.all([
+  const [totalProducts, rows, returnRows] = await Promise.all([
     Product.countDocuments(),
     Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Order.aggregate([
+      { $match: { 'returnRequest.status': { $exists: true } } },
+      { $group: { _id: '$returnRequest.status', count: { $sum: 1 } } },
+    ]),
   ]);
 
-  const byStatus = { Pending: 0, Confirmed: 0, Dispatched: 0, Delivered: 0, Cancelled: 0 };
+  const byStatus = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0]));
   rows.forEach((row) => {
     byStatus[row._id] = row.count;
   });
-  const totalOrders = Object.values(byStatus).reduce((sum, n) => sum + n, 0);
 
-  res.json({ totalProducts, totalOrders, byStatus });
+  const returns = { Requested: 0, Approved: 0, Rejected: 0, Returned: 0 };
+  returnRows.forEach((row) => {
+    returns[row._id] = row.count;
+  });
+
+  const allOrders = Object.values(byStatus).reduce((sum, n) => sum + n, 0);
+
+  res.json({
+    totalProducts,
+    totalOrders: byStatus.Ordered,
+    allOrders,
+    byStatus,
+    returns,
+  });
+}
+
+// GET /api/admin/returns?status=
+export async function listReturns(req, res) {
+  const { status } = req.validated;
+
+  const filter = { returnRequest: { $ne: null } };
+  if (status) filter['returnRequest.status'] = status;
+
+  const orders = await Order.find(filter).sort({ 'returnRequest.requestedAt': -1 }).limit(500).lean();
+  res.json(orders);
+}
+
+// Allowed moves for a return request.
+const RETURN_TRANSITIONS = {
+  Requested: ['Approved', 'Rejected'],
+  Approved: ['Returned'],
+};
+
+// PATCH /api/admin/returns/:id/status  body: { status }
+export async function updateReturn(req, res) {
+  const order = await Order.findById(req.params.id);
+  if (!order || !order.returnRequest) {
+    return res.status(404).json({ message: 'Return request not found' });
+  }
+
+  const { status } = req.validated;
+  const current = order.returnRequest.status;
+  if (!(RETURN_TRANSITIONS[current] ?? []).includes(status)) {
+    return res.status(409).json({
+      message: `A ${current.toLowerCase()} return cannot be changed to ${status.toLowerCase()}`,
+    });
+  }
+
+  order.returnRequest.status = status;
+  order.returnRequest.updatedAt = new Date();
+  await order.save();
+  res.json(order);
 }
