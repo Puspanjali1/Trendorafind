@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Scrolling marquee line. The text is repeated, so the loop looks seamless. */
+@keyframes marquee-x {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee-x {
+  animation: marquee-x 22s linear infinite;
+}
+
 /* Hides the scrollbar on the category bar while keeping it swipeable. */
 .no-scrollbar {
   scrollbar-width: none;

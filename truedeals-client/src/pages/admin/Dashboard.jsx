@@ -26,6 +26,7 @@ function StatCard({ label, value, status, hint }) {
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
+  const [visits, setVisits] = useState(null);
 
   useEffect(() => {
     api('/admin/stats')
@@ -34,6 +35,10 @@ export default function Dashboard() {
         setError(err.message);
         toast.error(err.message);
       });
+  }, []);
+
+  useEffect(() => {
+    api('/admin/visits').then(setVisits).catch(() => setVisits({ today: 0 }));
   }, []);
 
   if (error) {
@@ -45,6 +50,14 @@ export default function Dashboard() {
       <div>
         <h1 className="text-2xl font-semibold text-neutral-900">Dashboard</h1>
         <p className="mt-1 text-sm text-neutral-600">An overview of products, orders, and returns.</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <StatCard
+          label="Visitors today"
+          value={visits?.today ?? '…'}
+          hint="Unique visitors since midnight (India time). Resets to 0 every night."
+        />
       </div>
 
       {!stats ? (

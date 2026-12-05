@@ -15,6 +15,7 @@ import * as cart from './controllers/cartController.js';
 import * as voice from './controllers/voiceController.js';
 import * as tickets from './controllers/ticketController.js';
 import * as adminCustomers from './controllers/adminCustomerController.js';
+import * as site from './controllers/siteController.js';
 
 const router = Router();
 
@@ -31,6 +32,8 @@ router.get('/products', products.listPublic);
 router.get('/products/:id', products.getOne);
 router.get('/products/:id/similar', products.similar);
 router.get('/banners', banners.listPublic);
+router.get('/site', site.publicSite);
+router.post('/visits', cartLimiter, site.visitLogger, site.recordVisit);
 router.post('/voice/transcribe', sensitiveLimiter, uploadAudio, voice.transcribe);
 router.post('/help', sensitiveLimiter, validate(schemas.helpCreate), help.create);
 
@@ -191,6 +194,11 @@ router.delete('/admin/customers/:id', requireAdmin, adminCustomers.remove);
 
 router.delete('/admin/orders', requireAdmin, validate(schemas.orderBulkDelete, 'query'), orders.removeByStatus);
 router.delete('/admin/orders/:id', requireAdmin, orders.removeOrder);
+
+router.get('/admin/site', requireAdmin, site.adminSite);
+router.get('/admin/visits', requireAdmin, site.todayVisits);
+router.patch('/admin/marquee', requireAdmin, validate(schemas.marqueeUpdate), site.updateMarquee);
+router.put('/admin/popup', requireAdmin, uploadImage, validate(schemas.popupUpdate), site.updatePopup);
 
 router.get('/admin/help', requireAdmin, help.listAdmin);
 router.patch('/admin/help/:id/resolve', requireAdmin, help.resolve);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, ShoppingCart, X } from 'lucide-react';
 import HelpModal from './HelpModal.jsx';
 import AuthRequiredModal from './AuthRequiredModal.jsx';
@@ -16,6 +16,8 @@ export default function Header() {
   const { count } = useCart();
   const { customer } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const onProductPage = pathname.startsWith('/product/');
   const [menuOpen, setMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -124,6 +126,7 @@ export default function Header() {
       )}
 
       {/* Phones only: floating bar with cart and profile (or Login / Signup for guests) */}
+      {!onProductPage && (
       <div className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 md:hidden">
         <div className="flex items-center gap-2 rounded-full bg-white px-3 py-2 shadow-lg ring-1 ring-neutral-200">
           <Link
@@ -154,6 +157,7 @@ export default function Header() {
           )}
         </div>
       </div>
+      )}
 
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
       <AuthRequiredModal

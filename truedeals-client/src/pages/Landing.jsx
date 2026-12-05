@@ -9,6 +9,16 @@ import { api } from '../lib/api.js';
 import { ALL_CATEGORY } from '../lib/categories.js';
 import { matchesQuery } from '../lib/search.js';
 
+// Random order on every page load. Pinned products still stay at the top.
+function shuffleProducts(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.sort((a, b) => Number(b.isPinned) - Number(a.isPinned));
+}
+
 function SkeletonCard() {
   return (
     <div className="card animate-pulse overflow-hidden">
@@ -32,7 +42,7 @@ export default function Landing() {
   const load = useCallback(async () => {
     setError('');
     try {
-      setProducts(await api('/products'));
+      setProducts(shuffleProducts(await api('/products')));
     } catch (err) {
       setError(err.message);
       setProducts((prev) => prev ?? []);
@@ -123,7 +133,7 @@ export default function Landing() {
       {orderProduct && <OrderModal product={orderProduct} onClose={() => setOrderProduct(null)} />}
 
       <footer className="mt-16 border-t border-neutral-200 py-6 text-center text-xs text-neutral-500">
-        © {new Date().getFullYear()} Trendorafind 
+        © {new Date().getFullYear()} Trendorafind
       </footer>
     </div>
   );

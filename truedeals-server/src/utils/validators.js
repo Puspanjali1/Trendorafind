@@ -222,6 +222,19 @@ export const schemas = {
       message: 'Enter a new email or a new password',
     }),
 
+  marqueeUpdate: z.object({
+    text: z.string().trim().max(200, 'Keep the marquee under 200 characters'),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid color'),
+    enabled: z.preprocess((v) => v === true || v === 'true', z.boolean()),
+  }),
+
+  popupUpdate: z.object({
+    title: z.string().trim().max(120, 'Title is too long').default(''),
+    description: z.string().trim().max(500, 'Description is too long').default(''),
+    enabled: z.preprocess((v) => v === true || v === 'true', z.boolean()),
+    removeImage: z.preprocess((v) => v === true || v === 'true', z.boolean()).optional(),
+  }),
+
   productCreate: productFields,
   productUpdate: productFields.partial(),
 

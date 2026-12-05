@@ -17,6 +17,8 @@ import Banners from './pages/admin/Banners.jsx';
 import Returns from './pages/admin/Returns.jsx';
 import Tickets from './pages/admin/Tickets.jsx';
 import Customers from './pages/admin/Customers.jsx';
+import SiteSettings from './pages/admin/SiteSettings.jsx';
+import SiteNotices from './components/SiteNotices.jsx';
 
 function NotFound() {
   const { pathname } = useLocation();
@@ -30,7 +32,10 @@ function NotFound() {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
+    <>
+    {!pathname.startsWith('/admin') && <SiteNotices />}
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/product/:id" element={<ProductDetail />} />
@@ -47,6 +52,7 @@ export default function App() {
         <Route path="products" element={<Products />} />
         <Route path="orders" element={<Orders />} />
         <Route path="customers" element={<Customers />} />
+        <Route path="site" element={<SiteSettings />} />
         <Route path="tickets" element={<Tickets />} />
         <Route path="returns" element={<Returns />} />
         <Route path="banners" element={<Banners />} />
@@ -55,5 +61,6 @@ export default function App() {
 
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   );
 }
