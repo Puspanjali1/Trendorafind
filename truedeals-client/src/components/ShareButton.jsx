@@ -5,7 +5,7 @@ import Modal from './Modal.jsx';
 import { formatINR } from '../lib/format.js';
 
 // Shared links go through the API server, which shows the product photo in the preview.
-const SITE = "https://www.trendorafind.shop" || window.location.origin;
+const SITE = window.location.origin;
 
 export function shareLinkFor(product) {
   return `${SITE}/share/product/${product._id}`;

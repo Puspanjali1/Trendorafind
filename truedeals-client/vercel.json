@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/share/:path*", "destination": "https://trendorafind.onrender.com/share/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }
