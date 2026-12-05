@@ -1,22 +1,35 @@
 import jwt from 'jsonwebtoken';
 
+// Admin and customer sessions use separate cookies, so one never grants access to the other.
 export const ADMIN_COOKIE = 'admin_token';
+export const CUSTOMER_COOKIE = 'customer_token';
 
-// Reads the JWT from the HttpOnly cookie, verifies it, and checks the admin role.
-export function requireAdmin(req, res, next) {
-  const token = req.cookies?.[ADMIN_COOKIE];
-  if (!token) {
-    return res.status(401).json({ message: 'Please log in to continue' });
-  }
-
+function readToken(req, cookieName, role) {
+  const token = req.cookies?.[cookieName];
+  if (!token) return null;
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    if (payload.role !== 'admin') {
-      return res.status(403).json({ message: 'Admin access required' });
-    }
-    req.admin = payload;
-    return next();
+    return payload.role === role ? payload : null;
   } catch {
-    return res.status(401).json({ message: 'Your session has expired. Please log in again.' });
+    return null;
   }
+}
+
+export function requireAdmin(req, res, next) {
+  const payload = readToken(req, ADMIN_COOKIE, 'admin');
+  if (!payload) {
+    return res.status(401).json({ message: 'Please log in to continue' });
+  }
+  req.admin = payload;
+  next();
+}
+
+// Customers must be logged in to place orders, manage orders, and raise tickets.
+export function requireCustomer(req, res, next) {
+  const payload = readToken(req, CUSTOMER_COOKIE, 'customer');
+  if (!payload) {
+    return res.status(401).json({ message: 'Please log in to continue', code: 'LOGIN_REQUIRED' });
+  }
+  req.customer = { id: payload.sub };
+  next();
 }

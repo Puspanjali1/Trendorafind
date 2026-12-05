@@ -1,9 +1,20 @@
 import mongoose from 'mongoose';
 
+// One photo: the ImageKit URL plus the file ID needed to delete it later.
+const imageSchema = new mongoose.Schema(
+  {
+    url: { type: String, required: true },
+    fileId: { type: String, required: true },
+  },
+  { _id: false }
+);
+
+// A color option with its own photos (up to 7 per color, enforced in the controller).
 const colorSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 30 },
     hex: { type: String, default: '#000000' },
+    images: { type: [imageSchema], default: [] },
   },
   { _id: false }
 );
@@ -17,8 +28,11 @@ const productSchema = new mongoose.Schema(
     category: { type: String, default: 'General' },
     sizes: { type: [String], default: [] }, // only used for the Fashion category
     colors: { type: [colorSchema], default: [] },
-    imageUrl: { type: String, required: true },
-    imageKitFileId: { type: String, required: true },
+
+    // First photo, kept so older screens and lists keep working.
+    imageUrl: { type: String, default: '' },
+    imageKitFileId: { type: String, default: '' },
+
     isPinned: { type: Boolean, default: false },
   },
   { timestamps: true }

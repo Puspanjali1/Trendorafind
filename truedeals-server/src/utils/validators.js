@@ -6,6 +6,8 @@ import {
   CATEGORIES,
   RETURN_STATUSES,
   SIZES,
+  TICKET_STATUSES,
+  MAX_COLOR_IMAGES,
 } from './constants.js';
 
 // Indian 10-digit mobile numbers. Change this regex if you serve other countries.
@@ -18,6 +20,7 @@ const objectId = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid product ID');
 const orderId = z.string().trim().regex(ORDER_ID_RE, 'Invalid order ID');
 const pincode = z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit pincode');
 const variantText = z.string().trim().max(30).optional();
+const address = z.string().trim().min(10, 'Enter a full delivery address').max(500);
 
 // Multipart forms send arrays as JSON text, for example '["M","L"]'.
 const fromJson = (schema) =>
@@ -39,6 +42,22 @@ const optionalPrice = z.preprocess(
   z.coerce.number().min(0, 'Price cannot be negative').nullable().optional()
 );
 
+// A color sent from the admin form. "keep" lists photos that are already uploaded.
+const colorInput = z.object({
+  name: z.string().trim().min(1, 'Give each color a name').max(30),
+  hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid color'),
+  keep: z
+    .array(
+      z.object({
+        url: z.string().url(),
+        fileId: z.string().min(1),
+      })
+    )
+    .max(MAX_COLOR_IMAGES)
+    .optional()
+    .default([]),
+});
+
 const productFields = z.object({
   name: z.string().trim().min(2, 'Name is too short').max(150),
   description: z.string().trim().min(5, 'Description is too short').max(2000),
@@ -46,16 +65,7 @@ const productFields = z.object({
   originalPrice: optionalPrice,
   category: z.enum(CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category' }) }).optional(),
   sizes: fromJson(z.array(z.enum(SIZES)).max(SIZES.length)).optional(),
-  colors: fromJson(
-    z
-      .array(
-        z.object({
-          name: z.string().trim().min(1, 'Give each color a name').max(30),
-          hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid color'),
-        })
-      )
-      .max(20)
-  ).optional(),
+  colors: fromJson(z.array(colorInput).max(20)).optional(),
 });
 
 export const schemas = {
@@ -64,23 +74,45 @@ export const schemas = {
     password: z.string().min(1, 'Password is required').max(200),
   }),
 
+  // Customer signup: name, email, number, password, and confirm password.
+  customerSignup: z
+    .object({
+      name: z.string().trim().min(2, 'Enter your name').max(80),
+      email: z.string().trim().toLowerCase().email('Enter a valid email'),
+      mobileNumber,
+      password: z.string().min(8, 'Password must be at least 8 characters').max(200),
+      confirmPassword: z.string(),
+    })
+    .refine((d) => d.password === d.confirmPassword, {
+      message: 'Passwords do not match',
+      path: ['confirmPassword'],
+    }),
+
+  customerLogin: z.object({
+    email: z.string().trim().toLowerCase().email('Enter a valid email'),
+    password: z.string().min(1, 'Password is required').max(200),
+  }),
+
+  // Profile fields are all optional, but at least one must be sent.
+  profileUpdate: z
+    .object({
+      name: z.string().trim().min(2, 'Enter your name').max(80).optional(),
+      email: z.string().trim().toLowerCase().email('Enter a valid email').optional(),
+      mobileNumber: mobileNumber.optional(),
+      address: address.optional(),
+      pincode: pincode.optional(),
+    })
+    .refine((d) => Object.values(d).some((v) => v !== undefined), { message: 'Nothing to update' }),
+
   orderCreate: z.object({
-    customerName: z.string().trim().min(2, 'Enter your name').max(80),
-    mobileNumber,
-    address: z.string().trim().min(10, 'Enter a full delivery address').max(500),
-    pincode,
     productId: objectId,
     quantity: z.coerce.number().int().min(1, 'Minimum quantity is 1').max(10, 'Maximum quantity is 10'),
     size: variantText,
     color: variantText,
   }),
 
-  orderFromCart: z.object({
-    customerName: z.string().trim().min(2, 'Enter your name').max(80),
-    mobileNumber,
-    address: z.string().trim().min(10, 'Enter a full delivery address').max(500),
-    pincode,
-  }),
+  // Cart checkout takes no body. Delivery details come from the customer's profile.
+  orderFromCart: z.object({}).passthrough(),
 
   // Customer enters EITHER an Order ID OR a mobile number, never both.
   orderTrack: z
@@ -99,6 +131,27 @@ export const schemas = {
   orderReturn: z.object({
     mobileNumber,
     reason: z.string().trim().max(500, 'Reason is too long').optional(),
+  }),
+
+  accountReturn: z.object({
+    reason: z.string().trim().max(500, 'Reason is too long').optional(),
+  }),
+
+  ticketCreate: z.object({
+    subject: z.string().trim().min(3, 'Add a short subject').max(120),
+    message: z.string().trim().min(5, 'Please describe your issue').max(2000),
+  }),
+
+  ticketReply: z.object({
+    message: z.string().trim().min(1, 'Write a message').max(2000),
+  }),
+
+  ticketFilter: z.object({
+    status: z.enum(TICKET_STATUSES).optional(),
+  }),
+
+  ticketStatus: z.object({
+    status: z.enum(TICKET_STATUSES),
   }),
 
   orderFilter: z.object({
@@ -138,6 +191,24 @@ export const schemas = {
 
   cartSet: z.object({
     quantity: z.coerce.number().int().min(0).max(10),
+  }),
+
+  // Admin edits a customer's details. At least one field must be sent.
+  adminCustomerUpdate: z
+    .object({
+      name: z.string().trim().min(2, 'Enter a name').max(80).optional(),
+      email: z.string().trim().toLowerCase().email('Enter a valid email').optional(),
+      mobileNumber: mobileNumber.optional(),
+      address: z.string().trim().max(500).optional(),
+      pincode: z.string().trim().regex(/^(\d{6})?$/, 'Enter a valid 6-digit pincode').optional(),
+    })
+    .refine((d) => Object.values(d).some((v) => v !== undefined), { message: 'Nothing to update' }),
+
+  // Permanent cleanup: only finished orders can be deleted in bulk.
+  orderBulkDelete: z.object({
+    status: z.enum(['Cancelled', 'Delivered'], {
+      errorMap: () => ({ message: 'Only Cancelled or Delivered orders can be deleted' }),
+    }),
   }),
 
   // Admin changes their own email and/or password. The current password is always required.

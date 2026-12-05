@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Header from '../components/Header.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import OrderModal from '../components/OrderModal.jsx';
-import VariantModal from '../components/VariantModal.jsx';
 import HeroCarousel from '../components/HeroCarousel.jsx';
 import SearchBar from '../components/SearchBar.jsx';
 import CategoryBar from '../components/CategoryBar.jsx';
@@ -26,7 +25,6 @@ export default function Landing() {
   const [products, setProducts] = useState(null);
   const [error, setError] = useState('');
   const [orderProduct, setOrderProduct] = useState(null);
-  const [cartProduct, setCartProduct] = useState(null);
   const [banners, setBanners] = useState([]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(ALL_CATEGORY);
@@ -47,25 +45,20 @@ export default function Landing() {
 
   // The carousel is optional. If loading fails, the page still works without it.
   useEffect(() => {
-    api('/banners')
-      .then(setBanners)
-      .catch(() => setBanners([]));
+    api('/banners').then(setBanners).catch(() => setBanners([]));
   }, []);
 
   const all = products ?? [];
 
-  // Suggestions appear under the search bar as the customer types.
+  // Suggestions appear under the search bar as the shopper types.
   const suggestions = useMemo(
     () => (query.trim() ? all.filter((p) => matchesQuery(p, query)).slice(0, 6) : []),
     [all, query]
   );
 
-  // The grid shows the chosen category, filtered by the search text.
   const visible = useMemo(
     () =>
-      all.filter(
-        (p) => (category === ALL_CATEGORY || p.category === category) && matchesQuery(p, query)
-      ),
+      all.filter((p) => (category === ALL_CATEGORY || p.category === category) && matchesQuery(p, query)),
     [all, query, category]
   );
 
@@ -121,22 +114,16 @@ export default function Landing() {
         {visible.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {visible.map((product) => (
-              <ProductCard
-                key={product._id}
-                product={product}
-                onOrder={setOrderProduct}
-                onAddToCart={setCartProduct}
-              />
+              <ProductCard key={product._id} product={product} onOrder={setOrderProduct} />
             ))}
           </div>
         )}
       </main>
 
       {orderProduct && <OrderModal product={orderProduct} onClose={() => setOrderProduct(null)} />}
-      {cartProduct && <VariantModal product={cartProduct} onClose={() => setCartProduct(null)} />}
 
       <footer className="mt-16 border-t border-neutral-200 py-6 text-center text-xs text-neutral-500">
-        © {new Date().getFullYear()} Truedeals
+        © {new Date().getFullYear()} Trendorafind 
       </footer>
     </div>
   );

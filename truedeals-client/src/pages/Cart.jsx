@@ -1,88 +1,50 @@
 import { useState } from 'react';
-import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { ShoppingBag, Trash2 } from 'lucide-react';
 import Header from '../components/Header.jsx';
-import Field from '../components/Field.jsx';
 import OrderModal from '../components/OrderModal.jsx';
 import OrderSuccess from '../components/OrderSuccess.jsx';
+import QuantityStepper from '../components/QuantityStepper.jsx';
+import AuthRequiredModal from '../components/AuthRequiredModal.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { cartHeaders } from '../lib/cart.js';
 import { formatINR } from '../lib/format.js';
 import { variantLabel } from '../lib/orders.js';
 
-const EMPTY_CHECKOUT = { customerName: '', mobileNumber: '', address: '', pincode: '' };
-
-// Checkout is valid only when every field passes, so "Place all orders" stays locked until then.
-function checkoutErrors(form) {
-  const errors = {};
-  if (form.customerName.trim().length < 2) errors.customerName = 'Enter your full name';
-  if (!/^[6-9]\d{9}$/.test(form.mobileNumber.trim())) errors.mobileNumber = 'Enter a valid 10-digit mobile number';
-  if (form.address.trim().length < 10) errors.address = 'Enter your full delivery address';
-  if (!/^\d{6}$/.test(form.pincode.trim())) errors.pincode = 'Enter a valid 6-digit pincode';
-  return errors;
-}
-
 export default function Cart() {
   const { cart, ready, refresh, setQuantity, removeItem } = useCart();
-  const [ordering, setOrdering] = useState(null); // { product, quantity, size, color, lineId }
+  const { customer } = useAuth();
+  const [ordering, setOrdering] = useState(null);
   const [placedLineId, setPlacedLineId] = useState(null);
-
-  const [checkout, setCheckout] = useState(EMPTY_CHECKOUT);
-  const [touched, setTouched] = useState({});
+  const [authOpen, setAuthOpen] = useState(false);
   const [placing, setPlacing] = useState(false);
-  const [serverError, setServerError] = useState('');
   const [placedOrder, setPlacedOrder] = useState(null);
 
-  const errors = checkoutErrors(checkout);
-  const canPlaceAll = cart.items.length > 0 && Object.keys(errors).length === 0 && !placing;
-
-  const setField = (key) => (e) => {
-    setCheckout((f) => ({ ...f, [key]: e.target.value }));
-    setTouched((t) => ({ ...t, [key]: true }));
-  };
-
-  // A line is removed from the cart only after its own order is placed,
-  // and only once the customer closes the confirmation.
+  // Single item orders remove that line from the cart after the order is placed.
   function closeSingleOrder() {
     if (placedLineId) removeItem(placedLineId);
     setPlacedLineId(null);
     setOrdering(null);
   }
 
-  async function placeAllOrders(e) {
-    e.preventDefault();
-    setTouched({ customerName: true, mobileNumber: true, address: true, pincode: true });
-    setServerError('');
-    if (!canPlaceAll) return;
-
+  async function placeAllOrders() {
+    if (!customer) return setAuthOpen(true);
+    if (!customer.profileComplete) return toast.error('Add your delivery address and pincode in your profile first');
     setPlacing(true);
     try {
-      const data = await api('/orders/from-cart', {
-        method: 'POST',
-        headers: cartHeaders(),
-        body: {
-          customerName: checkout.customerName.trim(),
-          mobileNumber: checkout.mobileNumber.trim(),
-          address: checkout.address.trim(),
-          pincode: checkout.pincode.trim(),
-        },
-      });
+      const data = await api('/orders/from-cart', { method: 'POST', headers: cartHeaders() });
       setPlacedOrder(data);
-      setCheckout(EMPTY_CHECKOUT);
-      setTouched({});
       refresh();
     } catch (err) {
-      setServerError(err.message);
       toast.error(err.message);
       refresh();
     } finally {
       setPlacing(false);
     }
   }
-
-  const showError = (key) => (touched[key] ? errors[key] : undefined);
 
   return (
     <div className="min-h-screen bg-white">
@@ -131,28 +93,12 @@ export default function Cart() {
                     <p className="text-sm text-neutral-600">{formatINR(item.price)} each</p>
 
                     <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex items-center rounded-md border border-neutral-300">
-                        <button
-                          type="button"
-                          aria-label="Decrease quantity"
-                          onClick={() => setQuantity(item.lineId, item.quantity - 1)}
-                          disabled={item.quantity <= 1}
-                          className="p-2 text-neutral-700 hover:bg-neutral-100 disabled:opacity-40"
-                        >
-                          <Minus size={14} />
-                        </button>
-                        <span className="min-w-[2.5rem] text-center text-sm font-medium">{item.quantity}</span>
-                        <button
-                          type="button"
-                          aria-label="Increase quantity"
-                          onClick={() => setQuantity(item.lineId, item.quantity + 1)}
-                          disabled={item.quantity >= 10}
-                          className="p-2 text-neutral-700 hover:bg-neutral-100 disabled:opacity-40"
-                        >
-                          <Plus size={14} />
-                        </button>
-                      </div>
-
+                      <QuantityStepper
+                        value={item.quantity}
+                        min={1}
+                        onChange={(q) => setQuantity(item.lineId, q)}
+                        className="w-32"
+                      />
                       <button
                         type="button"
                         onClick={() => removeItem(item.lineId)}
@@ -169,6 +115,10 @@ export default function Cart() {
                         className="btn-secondary !py-1.5 text-xs"
                         onClick={() =>
                           setOrdering({
+                            lineId: item.lineId,
+                            quantity: item.quantity,
+                            size: item.size,
+                            color: item.color,
                             product: {
                               _id: item.productId,
                               name: item.name,
@@ -177,10 +127,6 @@ export default function Cart() {
                               sizes: item.sizes,
                               colors: item.colors,
                             },
-                            quantity: item.quantity,
-                            size: item.size,
-                            color: item.color,
-                            lineId: item.lineId,
                           })
                         }
                       >
@@ -192,7 +138,7 @@ export default function Cart() {
               ))}
             </ul>
 
-            <aside className="space-y-5 lg:sticky lg:top-24 lg:h-fit">
+            <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit">
               <div className="card p-5">
                 <h2 className="text-base font-semibold text-neutral-900">Summary</h2>
                 <dl className="mt-4 space-y-2 text-sm">
@@ -205,38 +151,31 @@ export default function Cart() {
                     <dd>{formatINR(cart.total)}</dd>
                   </div>
                 </dl>
-              </div>
 
-              <form onSubmit={placeAllOrders} noValidate className="card space-y-4 p-5">
-                <div>
-                  <h2 className="text-base font-semibold text-neutral-900">Delivery details</h2>
-                  <p className="mt-1 text-xs text-neutral-500">Fill these in to place all items as one order.</p>
-                </div>
-
-                <Field label="Full name" error={showError('customerName')}>
-                  <input className="input" value={checkout.customerName} onChange={setField('customerName')} autoComplete="name" />
-                </Field>
-                <Field label="Mobile number" error={showError('mobileNumber')}>
-                  <input className="input" inputMode="numeric" maxLength={10} value={checkout.mobileNumber} onChange={setField('mobileNumber')} autoComplete="tel" />
-                </Field>
-                <Field label="Delivery address" error={showError('address')}>
-                  <textarea className="input min-h-[80px]" value={checkout.address} onChange={setField('address')} autoComplete="street-address" />
-                </Field>
-                <Field label="Pincode" error={showError('pincode')}>
-                  <input className="input" inputMode="numeric" maxLength={6} value={checkout.pincode} onChange={setField('pincode')} autoComplete="postal-code" />
-                </Field>
-
-                {serverError && (
-                  <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{serverError}</p>
+                {customer && customer.profileComplete && (
+                  <div className="mt-4 rounded-md bg-neutral-50 p-3 text-xs text-neutral-700">
+                    <p className="font-medium text-neutral-900">Delivering to</p>
+                    <p className="mt-1">{customer.name} · {customer.mobileNumber}</p>
+                    <p>{customer.address}, {customer.pincode}</p>
+                  </div>
                 )}
 
-                <button type="submit" className="btn-primary w-full" disabled={!canPlaceAll}>
-                  {placing ? 'Placing orders…' : 'Place all orders'}
+                {customer && !customer.profileComplete && (
+                  <p className="mt-4 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
+                    Add your delivery address and pincode in{' '}
+                    <Link to="/account" className="font-medium underline">your profile</Link> to place orders.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className="btn-primary mt-5 w-full"
+                  onClick={placeAllOrders}
+                  disabled={placing}
+                >
+                  {!customer ? 'Log in to place order' : placing ? 'Placing order…' : 'Place all orders'}
                 </button>
-                {!canPlaceAll && !placing && (
-                  <p className="text-center text-xs text-neutral-500">Fill in all details to unlock this button.</p>
-                )}
-              </form>
+              </div>
             </aside>
           </div>
         )}
@@ -252,6 +191,13 @@ export default function Cart() {
           onClose={closeSingleOrder}
         />
       )}
+
+      <AuthRequiredModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        nextPath="/cart"
+        message="Log in or sign up to place your order. Your cart is saved."
+      />
     </div>
   );
 }

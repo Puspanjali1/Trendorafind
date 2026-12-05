@@ -20,6 +20,12 @@
   img {
     max-width: 100%;
   }
+  /* Leaves room so the floating bar on phones never covers page content. */
+  @media (max-width: 767px) {
+    body {
+      padding-bottom: 5.5rem;
+    }
+  }
 }
 
 @layer components {

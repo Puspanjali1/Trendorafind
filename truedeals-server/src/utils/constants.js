@@ -35,4 +35,9 @@ export const RETURN_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const RETURN_STATUSES = ['Requested', 'Approved', 'Rejected', 'Returned'];
 
 // Sizes offered for products in the Fashion category.
-export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL'];
+
+// Each color of a product can have up to this many photos.
+export const MAX_COLOR_IMAGES = 7;
+
+export const TICKET_STATUSES = ['Open', 'Answered', 'Closed'];

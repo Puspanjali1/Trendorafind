@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Search } from 'lucide-react';
+import { Search, Trash2 } from 'lucide-react';
 import Modal from '../../components/Modal.jsx';
 import ConfirmModal from '../../components/ConfirmModal.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
@@ -47,6 +47,8 @@ export default function Orders() {
   const [savingId, setSavingId] = useState(null);
   const [details, setDetails] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -88,6 +90,27 @@ export default function Orders() {
     else updateStatus(order, value);
   }
 
+  // Permanently removes cancelled or delivered orders. Works on one order or on all of one status.
+  async function performDelete() {
+    setDeleting(true);
+    try {
+      if (deleteTarget.kind === 'bulk') {
+        const data = await api(`/admin/orders?status=${deleteTarget.status}`, { method: 'DELETE' });
+        toast.success(`${data.deleted} ${deleteTarget.status.toLowerCase()} order(s) deleted permanently`);
+      } else {
+        await api(`/admin/orders/${deleteTarget.order._id}`, { method: 'DELETE' });
+        toast.success(`Order ${deleteTarget.order.orderId} deleted permanently`);
+        setDetails(null);
+      }
+      setDeleteTarget(null);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function submitSearch(e) {
     e.preventDefault();
     setSearch(searchInput.trim());
@@ -98,6 +121,23 @@ export default function Orders() {
       <div>
         <h1 className="text-2xl font-semibold text-neutral-900">Orders</h1>
         <p className="mt-1 text-sm text-neutral-600">Search by Order ID or mobile number, filter by status, and update progress.</p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn-secondary !py-1.5 text-xs text-red-600 hover:text-red-700"
+          onClick={() => setDeleteTarget({ kind: 'bulk', status: 'Cancelled' })}
+        >
+          <Trash2 size={14} /> Delete all cancelled
+        </button>
+        <button
+          type="button"
+          className="btn-secondary !py-1.5 text-xs text-red-600 hover:text-red-700"
+          onClick={() => setDeleteTarget({ kind: 'bulk', status: 'Delivered' })}
+        >
+          <Trash2 size={14} /> Delete all delivered
+        </button>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -228,6 +268,21 @@ export default function Orders() {
         onClose={() => setCancelTarget(null)}
       />
 
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete permanently?"
+        message={
+          deleteTarget?.kind === 'bulk'
+            ? `Every ${deleteTarget.status.toLowerCase()} order will be removed from the database. This cannot be undone.`
+            : `Order ${deleteTarget?.order?.orderId} will be removed from the database. This cannot be undone.`
+        }
+        confirmLabel="Delete permanently"
+        danger
+        loading={deleting}
+        onConfirm={performDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
+
       <Modal open={Boolean(details)} onClose={() => setDetails(null)} title={`Order ${details?.orderId ?? ''}`}>
         {details && (
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -285,6 +340,17 @@ export default function Orders() {
               </div>
             )}
           </dl>
+        )}
+        {details && ['Cancelled', 'Delivered'].includes(details.status) && (
+          <div className="mt-6 border-t border-neutral-200 pt-4">
+            <button
+              type="button"
+              className="btn-secondary w-full text-red-600 hover:text-red-700"
+              onClick={() => setDeleteTarget({ kind: 'one', order: details })}
+            >
+              <Trash2 size={16} /> Delete this order permanently
+            </button>
+          </div>
         )}
       </Modal>
     </div>

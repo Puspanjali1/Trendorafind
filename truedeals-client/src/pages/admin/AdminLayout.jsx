@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { HelpCircle, Images, LayoutDashboard, LogOut, Package, RotateCcw, ShoppingCart } from 'lucide-react';
+import { HelpCircle, Images, LayoutDashboard, LogOut, MessageSquare, Package, RotateCcw, ShoppingCart, Users } from 'lucide-react';
 import { api } from '../../lib/api.js';
 
 const LINKS = [
@@ -9,6 +9,8 @@ const LINKS = [
   { to: 'orders', label: 'Orders', icon: ShoppingCart },
   { to: 'banners', label: 'Carousel', icon: Images },
   { to: 'returns', label: 'Returns', icon: RotateCcw },
+  { to: 'customers', label: 'Customers', icon: Users },
+  { to: 'tickets', label: 'Help tickets', icon: MessageSquare },
   { to: 'help', label: 'Help queries', icon: HelpCircle },
 ];
 

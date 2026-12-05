@@ -1,7 +1,7 @@
-// Size chips and color swatches. Only shows the options a product actually has.
+// Size chips and color swatches. Colors are shown only when there is more than one to choose from.
 export default function VariantPicker({ product, size, color, onSize, onColor, error }) {
   const hasSizes = product.sizes?.length > 0;
-  const hasColors = product.colors?.length > 0;
+  const hasColors = product.colors?.length > 1;
   if (!hasSizes && !hasColors) return null;
 
   return (
@@ -31,9 +31,7 @@ export default function VariantPicker({ product, size, color, onSize, onColor, e
 
       {hasColors && (
         <div>
-          <p className="mb-2 text-sm font-medium text-neutral-800">
-            Color{color ? `: ${color}` : ''}
-          </p>
+          <p className="mb-2 text-sm font-medium text-neutral-800">Color{color ? `: ${color}` : ''}</p>
           <div className="flex flex-wrap gap-3">
             {product.colors.map((c) => (
               <button

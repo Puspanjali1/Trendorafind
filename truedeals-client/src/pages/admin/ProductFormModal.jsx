@@ -1,17 +1,44 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import Modal from '../../components/Modal.jsx';
 import Field from '../../components/Field.jsx';
 import { api } from '../../lib/api.js';
 import { PRODUCT_CATEGORIES } from '../../lib/categories.js';
 import { SIZE_OPTIONS } from '../../lib/sizes.js';
 
-const ACCEPTED = 'image/jpeg,image/png,image/webp';
+const MAX_PHOTOS = 7;
 const MAX_BYTES = 5 * 1024 * 1024;
+const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
 const FASHION = 'Fashion';
 
-// product is null when creating. When editing, the image is optional.
+const newColor = () => ({
+  id: crypto.randomUUID(),
+  name: '',
+  hex: '#000000',
+  existing: [], // photos already uploaded: { url, fileId }
+  newFiles: [], // photos chosen now
+});
+
+// Shows a photo chosen in this form, and frees its preview when it changes.
+function FilePreview({ file, onRemove }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  return (
+    <div className="relative h-16 w-16 overflow-hidden rounded-md border border-neutral-200">
+      {url && <img src={url} alt="" className="h-full w-full object-cover" />}
+      <button type="button" onClick={onRemove} aria-label="Remove photo" className="absolute right-0.5 top-0.5 rounded-full bg-white/90 p-0.5 text-neutral-800 shadow">
+        <X size={12} />
+      </button>
+    </div>
+  );
+}
+
+// product is null when creating. Each color has its own photos (up to 7).
 export default function ProductFormModal({ product, onClose, onSaved }) {
   const editing = Boolean(product);
   const [form, setForm] = useState({
@@ -22,63 +49,49 @@ export default function ProductFormModal({ product, onClose, onSaved }) {
     category: product?.category ?? 'General',
   });
   const [sizes, setSizes] = useState(product?.sizes ?? []);
-  const [colors, setColors] = useState(product?.colors?.map((c) => ({ ...c })) ?? []);
-  const [file, setFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState(product?.imageUrl ?? '');
+  const [colors, setColors] = useState(
+    product?.colors?.length
+      ? product.colors.map((c) => ({ id: crypto.randomUUID(), name: c.name, hex: c.hex, existing: c.images ?? [], newFiles: [] }))
+      : [newColor()]
+  );
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const isFashion = form.category === FASHION;
 
-  // Show a local preview of the chosen file, and free the object URL on change.
-  useEffect(() => {
-    if (!file) return undefined;
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
   const setField = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
+  function updateColor(id, changes) {
+    setColors((prev) => prev.map((c) => (c.id === id ? { ...c, ...changes } : c)));
+  }
+
+  function addPhotos(id, fileList) {
+    const color = colors.find((c) => c.id === id);
+    const room = MAX_PHOTOS - color.existing.length - color.newFiles.length;
+    const picked = Array.from(fileList);
+    if (picked.length > room) {
+      toast.error(`A color can have up to ${MAX_PHOTOS} photos`);
+    }
+    const valid = picked.slice(0, Math.max(room, 0)).filter((f) => {
+      if (!ACCEPTED.includes(f.type)) {
+        toast.error('Use JPG, PNG, or WEBP photos');
+        return false;
+      }
+      if (f.size > MAX_BYTES) {
+        toast.error('Each photo must be 5 MB or smaller');
+        return false;
+      }
+      return true;
+    });
+    updateColor(id, { newFiles: [...color.newFiles, ...valid] });
+  }
+
   function toggleSize(size) {
     setSizes((prev) => (prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]));
-  }
-
-  function addColor() {
-    setColors((prev) => [...prev, { name: '', hex: '#000000' }]);
-  }
-
-  function updateColor(index, changes) {
-    setColors((prev) => prev.map((c, i) => (i === index ? { ...c, ...changes } : c)));
-  }
-
-  function removeColor(index) {
-    setColors((prev) => prev.filter((_, i) => i !== index));
-  }
-
-  function handleFile(e) {
-    const chosen = e.target.files?.[0];
-    setServerError('');
-    setErrors((prev) => ({ ...prev, image: undefined }));
-    if (!chosen) {
-      setFile(null);
-      return;
-    }
-    if (!ACCEPTED.split(',').includes(chosen.type)) {
-      setErrors((prev) => ({ ...prev, image: 'Use a JPG, PNG, or WEBP image' }));
-      setFile(null);
-      return;
-    }
-    if (chosen.size > MAX_BYTES) {
-      setErrors((prev) => ({ ...prev, image: 'Image must be 5 MB or smaller' }));
-      setFile(null);
-      return;
-    }
-    setFile(chosen);
   }
 
   function validate() {
@@ -87,19 +100,20 @@ export default function ProductFormModal({ product, onClose, onSaved }) {
     if (form.description.trim().length < 5) found.description = 'Add a short description';
     const price = Number(form.price);
     if (form.price === '' || Number.isNaN(price) || price < 0) found.price = 'Enter a valid price';
-    if (form.originalPrice !== '') {
-      const original = Number(form.originalPrice);
-      if (Number.isNaN(original) || original < 0) found.originalPrice = 'Enter a valid original price';
+    if (form.originalPrice !== '' && (Number.isNaN(Number(form.originalPrice)) || Number(form.originalPrice) < 0)) {
+      found.originalPrice = 'Enter a valid original price';
     }
-    if (colors.some((c) => !c.name.trim())) found.colors = 'Give every color a name, or remove it';
-    if (!editing && !file) found.image = 'Upload a product image';
+    if (colors.length === 0) found.colors = 'Add at least one color';
+    if (colors.some((c) => !c.name.trim())) found.colors = 'Give every color a name';
+    if (colors.some((c) => c.existing.length + c.newFiles.length === 0)) {
+      found.colors = 'Each color needs at least one photo';
+    }
     return found;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setServerError('');
-
     const found = validate();
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -108,16 +122,22 @@ export default function ProductFormModal({ product, onClose, onSaved }) {
     fd.append('name', form.name.trim());
     fd.append('description', form.description.trim());
     fd.append('price', form.price);
-    // An empty original price is sent so that editing can clear it. The server stores null.
     if (editing || form.originalPrice !== '') fd.append('originalPrice', form.originalPrice);
     fd.append('category', form.category);
-    // Sizes apply only to Fashion. Other categories send an empty list.
     fd.append('sizes', JSON.stringify(isFashion ? sizes : []));
+
+    // Each color sends the photos to keep. New photos go in fields named img_<colorIndex>.
     fd.append(
       'colors',
-      JSON.stringify(colors.map((c) => ({ name: c.name.trim(), hex: c.hex })))
+      JSON.stringify(
+        colors.map((c) => ({
+          name: c.name.trim(),
+          hex: c.hex,
+          keep: c.existing.map((img) => ({ url: img.url, fileId: img.fileId })),
+        }))
+      )
     );
-    if (file) fd.append('image', file);
+    colors.forEach((c, i) => c.newFiles.forEach((file) => fd.append(`img_${i}`, file)));
 
     setSubmitting(true);
     try {
@@ -136,19 +156,7 @@ export default function ProductFormModal({ product, onClose, onSaved }) {
 
   return (
     <Modal open onClose={onClose} title={editing ? 'Edit product' : 'Add product'}>
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
-        <Field label="Product image" error={errors.image} hint="JPG, PNG, or WEBP, up to 5 MB.">
-          <input
-            type="file"
-            accept={ACCEPTED}
-            onChange={handleFile}
-            className="block w-full text-sm text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-900 file:px-3 file:py-2 file:text-sm file:text-white hover:file:bg-neutral-800"
-          />
-        </Field>
-        {previewUrl && (
-          <img src={previewUrl} alt="Preview" className="h-40 w-40 rounded-md border border-neutral-200 object-cover" />
-        )}
-
+      <form onSubmit={handleSubmit} noValidate className="space-y-6">
         <Field label="Name" error={errors.name}>
           <input className="input" value={form.name} onChange={setField('name')} />
         </Field>
@@ -185,57 +193,105 @@ export default function ProductFormModal({ product, onClose, onSaved }) {
                     sizes.includes(s) ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 text-neutral-800'
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={sizes.includes(s)}
-                    onChange={() => toggleSize(s)}
-                  />
+                  <input type="checkbox" className="sr-only" checked={sizes.includes(s)} onChange={() => toggleSize(s)} />
                   {s}
                 </label>
               ))}
             </div>
-            <p className="text-xs text-neutral-500">Customers must choose one of the sizes you tick.</p>
           </fieldset>
         )}
 
-        <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-medium text-neutral-800">Colors</legend>
-          {colors.map((c, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input
-                type="color"
-                value={c.hex}
-                onChange={(e) => updateColor(i, { hex: e.target.value })}
-                aria-label="Color swatch"
-                className="h-10 w-12 flex-shrink-0 cursor-pointer rounded border border-neutral-300 p-1"
-              />
-              <input
-                className="input"
-                placeholder="Color name, e.g. Red"
-                value={c.name}
-                maxLength={30}
-                onChange={(e) => updateColor(i, { name: e.target.value })}
-              />
-              <button
-                type="button"
-                onClick={() => removeColor(i)}
-                aria-label="Remove color"
-                className="flex-shrink-0 rounded p-2 text-red-600 hover:bg-red-50"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
-          {errors.colors && <p className="text-xs text-red-600">{errors.colors}</p>}
-          <button type="button" className="btn-secondary !py-1.5 text-xs" onClick={addColor}>
-            <Plus size={14} /> Add color
+        <fieldset className="space-y-4">
+          <legend className="mb-1 text-sm font-medium text-neutral-800">Colors and photos</legend>
+          <p className="text-xs text-neutral-500">
+            Each color can have up to {MAX_PHOTOS} photos. Customers see these photos when they pick that color.
+          </p>
+
+          {colors.map((c, index) => {
+            const total = c.existing.length + c.newFiles.length;
+            return (
+              <div key={c.id} className="space-y-3 rounded-lg border border-neutral-200 p-4">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={c.hex}
+                    onChange={(e) => updateColor(c.id, { hex: e.target.value })}
+                    aria-label="Color swatch"
+                    className="h-10 w-12 flex-shrink-0 cursor-pointer rounded border border-neutral-300 p-1"
+                  />
+                  <input
+                    className="input"
+                    placeholder="Color name, e.g. Red"
+                    maxLength={30}
+                    value={c.name}
+                    onChange={(e) => updateColor(c.id, { name: e.target.value })}
+                  />
+                  {colors.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setColors((prev) => prev.filter((x) => x.id !== c.id))}
+                      aria-label="Remove this color"
+                      className="flex-shrink-0 rounded p-2 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {c.existing.map((img) => (
+                    <div key={img.fileId} className="relative h-16 w-16 overflow-hidden rounded-md border border-neutral-200">
+                      <img src={img.url} alt="" className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        aria-label="Remove photo"
+                        onClick={() => updateColor(c.id, { existing: c.existing.filter((x) => x.fileId !== img.fileId) })}
+                        className="absolute right-0.5 top-0.5 rounded-full bg-white/90 p-0.5 text-neutral-800 shadow"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                  {c.newFiles.map((file, i) => (
+                    <FilePreview
+                      key={`${file.name}-${i}`}
+                      file={file}
+                      onRemove={() => updateColor(c.id, { newFiles: c.newFiles.filter((_, j) => j !== i) })}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-neutral-500">{total} / {MAX_PHOTOS} photos</span>
+                  {total < MAX_PHOTOS && (
+                    <label className="btn-secondary cursor-pointer !py-1.5 text-xs">
+                      <Plus size={14} /> Add photos
+                      <input
+                        type="file"
+                        multiple
+                        accept={ACCEPTED.join(',')}
+                        className="sr-only"
+                        onChange={(e) => {
+                          addPhotos(c.id, e.target.files ?? []);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+                {index === colors.length - 1 && errors.colors && (
+                  <p className="text-xs text-red-600">{errors.colors}</p>
+                )}
+              </div>
+            );
+          })}
+
+          <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => setColors((prev) => [...prev, newColor()])}>
+            <Plus size={16} /> Add another color
           </button>
         </fieldset>
 
-        {serverError && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{serverError}</p>
-        )}
+        {serverError && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{serverError}</p>}
 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>Cancel</button>

@@ -5,13 +5,34 @@ import { cartHeaders } from '../lib/cart.js';
 
 const CartContext = createContext(null);
 
+// Last known cart, kept in the browser so it shows straight away after a refresh or restart.
+const CACHE_KEY = 'truedeals_cart_cache';
+const EMPTY_CART = { items: [], count: 0, total: 0 };
+function readCachedCart() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEY)) ?? EMPTY_CART;
+  } catch {
+    return EMPTY_CART;
+  }
+}
+
 export function CartProvider({ children }) {
-  const [cart, setCart] = useState({ items: [], count: 0, total: 0 });
+  const [cart, setCart] = useState(readCachedCart);
+
+  // Updates the screen and the saved copy together.
+  const saveCart = useCallback((data) => {
+    setCart(data);
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    } catch {
+      // Storage is full or blocked. The cart still works, it just won't persist.
+    }
+  }, []);
   const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      setCart(await api('/cart', { headers: cartHeaders() }));
+      saveCart(await api('/cart', { headers: cartHeaders() }));
     } catch {
       // Keep the last known cart if the server can't be reached.
     } finally {
@@ -27,7 +48,7 @@ export function CartProvider({ children }) {
   const mutate = useCallback(async (path, options, successMessage) => {
     try {
       const data = await api(path, { ...options, headers: cartHeaders() });
-      setCart(data);
+      saveCart(data);
       if (successMessage) toast.success(successMessage);
       return data;
     } catch (err) {
@@ -36,7 +57,7 @@ export function CartProvider({ children }) {
     }
   }, []);
 
-  // Resolves to true when the item was added, so dialogs know whether to close.
+  // Resolves to true when the item was added.
   const addToCart = useCallback(
     (product, { quantity = 1, size = '', color = '' } = {}) =>
       mutate(
@@ -69,7 +90,9 @@ export function CartProvider({ children }) {
       addToCart,
       setQuantity,
       removeItem,
-      isInCart: (productId) => cart.items.some((i) => i.productId === productId),
+      // The cart line for one product in one color and size, or undefined.
+      findLine: (productId, color = '', size = '') =>
+        cart.items.find((i) => i.productId === productId && (i.color || '') === color && (i.size || '') === size),
     }),
     [cart, ready, refresh, addToCart, setQuantity, removeItem]
   );

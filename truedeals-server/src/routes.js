@@ -1,16 +1,20 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { requireAdmin } from './middleware/auth.js';
+import { requireAdmin, requireCustomer } from './middleware/auth.js';
 import { loginLimiter, sensitiveLimiter, cartLimiter } from './middleware/rateLimit.js';
-import { uploadImage, uploadAudio } from './middleware/upload.js';
+import { uploadImage, uploadAvatar, uploadAudio, uploadProductImages } from './middleware/upload.js';
 import { validate, schemas } from './utils/validators.js';
 import * as auth from './controllers/authController.js';
+import * as customerAuth from './controllers/customerAuthController.js';
+import * as account from './controllers/accountController.js';
 import * as products from './controllers/productController.js';
 import * as orders from './controllers/orderController.js';
 import * as help from './controllers/helpController.js';
 import * as banners from './controllers/bannerController.js';
 import * as cart from './controllers/cartController.js';
 import * as voice from './controllers/voiceController.js';
+import * as tickets from './controllers/ticketController.js';
+import * as adminCustomers from './controllers/adminCustomerController.js';
 
 const router = Router();
 
@@ -22,11 +26,18 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
-// ---------- Public (customers) ----------
+// ---------- Public (anyone) ----------
 router.get('/products', products.listPublic);
 router.get('/products/:id', products.getOne);
+router.get('/products/:id/similar', products.similar);
 router.get('/banners', banners.listPublic);
 router.post('/voice/transcribe', sensitiveLimiter, uploadAudio, voice.transcribe);
+router.post('/help', sensitiveLimiter, validate(schemas.helpCreate), help.create);
+
+// Public order lookups by Order ID or mobile number (kept for orders placed before accounts).
+router.post('/orders/track', sensitiveLimiter, validate(schemas.orderTrack), orders.track);
+router.post('/orders/:orderId/cancel', sensitiveLimiter, validate(schemas.orderCancel), orders.cancel);
+router.post('/orders/:orderId/return', sensitiveLimiter, validate(schemas.orderReturn), orders.requestReturn);
 
 // ---------- Cart (anonymous, identified by the X-Cart-Id header) ----------
 router.get('/cart', cartLimiter, cart.requireCartId, cart.get);
@@ -40,30 +51,67 @@ router.patch(
 );
 router.delete('/cart/items/:lineId', cartLimiter, cart.requireCartId, cart.removeItem);
 
-// ---------- Orders ----------
-router.post('/orders', sensitiveLimiter, validate(schemas.orderCreate), orders.create);
+// ---------- Customer accounts ----------
+router.post('/auth/signup', loginLimiter, validate(schemas.customerSignup), customerAuth.signup);
+router.post('/auth/login', loginLimiter, validate(schemas.customerLogin), customerAuth.login);
+router.post('/auth/logout', customerAuth.logout);
+router.get('/auth/me', requireCustomer, customerAuth.me);
+
+// Everything below needs a logged-in customer.
+router.post(
+  '/orders',
+  requireCustomer,
+  sensitiveLimiter,
+  validate(schemas.orderCreate),
+  orders.create
+);
 router.post(
   '/orders/from-cart',
+  requireCustomer,
   sensitiveLimiter,
   cart.requireCartId,
-  validate(schemas.orderFromCart),
   orders.createFromCart
 );
-router.post('/orders/track', sensitiveLimiter, validate(schemas.orderTrack), orders.track);
+
+router.get('/account/orders', requireCustomer, account.listOrders);
 router.post(
-  '/orders/:orderId/cancel',
+  '/account/orders/:orderId/cancel',
+  requireCustomer,
   sensitiveLimiter,
-  validate(schemas.orderCancel),
-  orders.cancel
+  account.cancelOrder
 );
 router.post(
-  '/orders/:orderId/return',
+  '/account/orders/:orderId/return',
+  requireCustomer,
   sensitiveLimiter,
-  validate(schemas.orderReturn),
-  orders.requestReturn
+  validate(schemas.accountReturn),
+  account.returnOrder
 );
 
-router.post('/help', sensitiveLimiter, validate(schemas.helpCreate), help.create);
+router.patch(
+  '/account/profile',
+  requireCustomer,
+  sensitiveLimiter,
+  validate(schemas.profileUpdate),
+  account.updateProfile
+);
+router.post('/account/avatar', requireCustomer, sensitiveLimiter, uploadAvatar, account.uploadAvatar);
+
+router.get('/account/tickets', requireCustomer, account.listTickets);
+router.post(
+  '/account/tickets',
+  requireCustomer,
+  sensitiveLimiter,
+  validate(schemas.ticketCreate),
+  account.createTicket
+);
+router.post(
+  '/account/tickets/:id/reply',
+  requireCustomer,
+  sensitiveLimiter,
+  validate(schemas.ticketReply),
+  account.replyTicket
+);
 
 // ---------- Admin authentication ----------
 router.post('/admin/login', loginLimiter, validate(schemas.login), auth.login);
@@ -88,26 +136,21 @@ router.get('/admin/products', requireAdmin, products.listAdmin);
 router.post(
   '/admin/products',
   requireAdmin,
-  uploadImage,
+  uploadProductImages,
   validate(schemas.productCreate),
   products.create
 );
 router.patch(
   '/admin/products/:id',
   requireAdmin,
-  uploadImage,
+  uploadProductImages,
   validate(schemas.productUpdate),
   products.update
 );
 router.patch('/admin/products/:id/pin', requireAdmin, validate(schemas.pin), products.setPin);
 router.delete('/admin/products/:id', requireAdmin, products.remove);
 
-router.get(
-  '/admin/orders',
-  requireAdmin,
-  validate(schemas.orderFilter, 'query'),
-  orders.listAdmin
-);
+router.get('/admin/orders', requireAdmin, validate(schemas.orderFilter, 'query'), orders.listAdmin);
 router.patch(
   '/admin/orders/:id/status',
   requireAdmin,
@@ -122,6 +165,32 @@ router.patch(
   validate(schemas.returnUpdate),
   orders.updateReturn
 );
+
+router.get('/admin/tickets', requireAdmin, validate(schemas.ticketFilter, 'query'), tickets.listAll);
+router.post(
+  '/admin/tickets/:id/reply',
+  requireAdmin,
+  validate(schemas.ticketReply),
+  tickets.reply
+);
+router.patch(
+  '/admin/tickets/:id/status',
+  requireAdmin,
+  validate(schemas.ticketStatus),
+  tickets.setStatus
+);
+
+router.get('/admin/customers', requireAdmin, adminCustomers.list);
+router.patch(
+  '/admin/customers/:id',
+  requireAdmin,
+  validate(schemas.adminCustomerUpdate),
+  adminCustomers.update
+);
+router.delete('/admin/customers/:id', requireAdmin, adminCustomers.remove);
+
+router.delete('/admin/orders', requireAdmin, validate(schemas.orderBulkDelete, 'query'), orders.removeByStatus);
+router.delete('/admin/orders/:id', requireAdmin, orders.removeOrder);
 
 router.get('/admin/help', requireAdmin, help.listAdmin);
 router.patch('/admin/help/:id/resolve', requireAdmin, help.resolve);

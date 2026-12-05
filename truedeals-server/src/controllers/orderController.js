@@ -1,8 +1,10 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import Cart from '../models/Cart.js';
+import Customer from '../models/Customer.js';
 import { generateOrderId } from '../utils/orderId.js';
 import { resolveVariant } from '../utils/variants.js';
+import { isProfileComplete } from './customerAuthController.js';
 import {
   CANCEL_WINDOW_MS,
   RETURN_WINDOW_MS,
@@ -12,7 +14,6 @@ import {
 
 const CANCEL_EXPIRED_MSG =
   'You cannot cancel this order now. The 2-hour cancellation period has expired.';
-const CART_ID_RE = /^[0-9a-f-]{36}$/i;
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -29,7 +30,7 @@ async function createWithUniqueId(fields, attempts = 3) {
   }
 }
 
-// Order lines. Older orders stored a single product in the summary fields, so fall back to those.
+// Order lines. Older orders stored one product in the summary fields, so fall back to those.
 function itemsOf(o) {
   if (o.items?.length) return o.items;
   return [
@@ -58,16 +59,36 @@ function summarize(items) {
   };
 }
 
-async function placeOrder({ customerName, mobileNumber, address, pincode, items }) {
+// Places an order for a logged-in customer. Name, mobile, address, and pincode are copied
+// from the profile at this moment, so later profile edits don't change past orders.
+async function placeOrder(customer, items) {
   return createWithUniqueId({
-    customerName,
-    mobileNumber,
-    address,
-    pincode,
+    customerId: customer._id,
+    customerName: customer.name,
+    mobileNumber: customer.mobileNumber,
+    address: customer.address,
+    pincode: customer.pincode,
     items,
     status: 'Ordered',
     ...summarize(items),
   });
+}
+
+// Returns the customer, or responds with a message asking them to finish their profile.
+async function loadCompleteCustomer(customerId, res) {
+  const customer = await Customer.findById(customerId);
+  if (!customer) {
+    res.status(401).json({ message: 'Please log in to continue', code: 'LOGIN_REQUIRED' });
+    return null;
+  }
+  if (!isProfileComplete(customer)) {
+    res.status(409).json({
+      message: 'Add your mobile number, delivery address, and pincode in your profile before ordering',
+      code: 'PROFILE_INCOMPLETE',
+    });
+    return null;
+  }
+  return customer;
 }
 
 // What the customer sees right after placing an order.
@@ -81,8 +102,8 @@ function receipt(order) {
   };
 }
 
-// Full details for one order. Shown when the customer looks up an Order ID.
-function toCustomerView(o) {
+// Full details for one order. Used by order lookups and the customer's order list.
+export function toCustomerView(o) {
   const cancelDeadline = new Date(new Date(o.createdAt).getTime() + CANCEL_WINDOW_MS);
   const returnDeadline = o.deliveredAt
     ? new Date(new Date(o.deliveredAt).getTime() + RETURN_WINDOW_MS)
@@ -129,9 +150,12 @@ function toSummary(o) {
   };
 }
 
-// POST /api/orders (public). One product, with size and color where the product has them.
+// POST /api/orders (customer must be logged in)
 export async function create(req, res) {
-  const { customerName, mobileNumber, address, pincode, productId, quantity, size, color } = req.validated;
+  const customer = await loadCompleteCustomer(req.customer.id, res);
+  if (!customer) return;
+
+  const { productId, quantity, size, color } = req.validated;
 
   // The price comes from the database, never from the request body.
   const product = await Product.findById(productId).lean();
@@ -144,35 +168,30 @@ export async function create(req, res) {
     return res.status(400).json({ message: variant.error });
   }
 
-  const order = await placeOrder({
-    customerName,
-    mobileNumber,
-    address,
-    pincode,
-    items: [
-      {
-        productId: product._id,
-        productName: product.name,
-        productImage: product.imageUrl,
-        quantity,
-        priceAtPurchase: product.price,
-        size: variant.size,
-        color: variant.color,
-      },
-    ],
-  });
+  const order = await placeOrder(customer, [
+    {
+      productId: product._id,
+      productName: product.name,
+      productImage: variant.image,
+      quantity,
+      priceAtPurchase: product.price,
+      size: variant.size,
+      color: variant.color,
+    },
+  ]);
 
   res.status(201).json(receipt(order));
 }
 
-// POST /api/orders/from-cart (public). Places one order for everything in the cart.
+// POST /api/orders/from-cart (customer must be logged in). One order for everything in the cart.
 export async function createFromCart(req, res) {
+  const customer = await loadCompleteCustomer(req.customer.id, res);
+  if (!customer) return;
+
   const cartId = req.get('X-Cart-Id');
-  if (!cartId || !CART_ID_RE.test(cartId)) {
+  if (!cartId || !/^[0-9a-f-]{36}$/i.test(cartId)) {
     return res.status(400).json({ message: 'Your cart could not be found. Please refresh the page.' });
   }
-
-  const { customerName, mobileNumber, address, pincode } = req.validated;
 
   const cart = await Cart.findOne({ cartId }).lean();
   const lines = cart?.items ?? [];
@@ -198,7 +217,7 @@ export async function createFromCart(req, res) {
     items.push({
       productId: p._id,
       productName: p.name,
-      productImage: p.imageUrl,
+      productImage: variant.image,
       quantity: line.quantity,
       priceAtPurchase: p.price,
       size: variant.size,
@@ -206,7 +225,7 @@ export async function createFromCart(req, res) {
     });
   }
 
-  const order = await placeOrder({ customerName, mobileNumber, address, pincode, items });
+  const order = await placeOrder(customer, items);
   await Cart.updateOne({ cartId }, { $set: { items: [] } });
 
   res.status(201).json(receipt(order));
@@ -430,4 +449,24 @@ export async function updateReturn(req, res) {
   order.returnRequest.updatedAt = new Date();
   await order.save();
   res.json(order);
+}
+
+// DELETE /api/admin/orders/:id  (only Cancelled or Delivered orders, removed permanently)
+export async function removeOrder(req, res) {
+  const order = await Order.findById(req.params.id);
+  if (!order) {
+    return res.status(404).json({ message: 'Order not found' });
+  }
+  if (!['Cancelled', 'Delivered'].includes(order.status)) {
+    return res.status(409).json({ message: 'Only cancelled or delivered orders can be deleted' });
+  }
+  await order.deleteOne();
+  res.status(204).end();
+}
+
+// DELETE /api/admin/orders?status=Cancelled|Delivered  (bulk, permanent)
+export async function removeByStatus(req, res) {
+  const { status } = req.validated;
+  const result = await Order.deleteMany({ status });
+  res.json({ deleted: result.deletedCount });
 }

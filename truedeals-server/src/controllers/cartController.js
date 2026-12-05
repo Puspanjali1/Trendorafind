@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
 import { CART_MAX_QTY } from '../utils/constants.js';
-import { resolveVariant } from '../utils/variants.js';
+import { normalizedColors, resolveVariant } from '../utils/variants.js';
 
 const CART_ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -14,6 +14,12 @@ export function requireCartId(req, res, next) {
   }
   req.cartId = cartId;
   next();
+}
+
+// The photo to show for a cart line: the first photo of its chosen color.
+function imageFor(product, colorName) {
+  const color = normalizedColors(product).find((c) => c.name === colorName);
+  return color?.images[0] ?? product.imageUrl ?? '';
 }
 
 // Builds the cart the customer sees. Prices always come from the product table.
@@ -35,12 +41,12 @@ async function buildView(cartId) {
       lineId: String(line._id),
       productId: String(p._id),
       name: p.name,
-      imageUrl: p.imageUrl,
+      imageUrl: imageFor(p, line.color),
       price: p.price,
       originalPrice: p.originalPrice,
       category: p.category,
       sizes: p.sizes ?? [],
-      colors: p.colors ?? [],
+      colors: normalizedColors(p),
       size: line.size ?? '',
       color: line.color ?? '',
       quantity: line.quantity,

@@ -1,77 +1,57 @@
 import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import Modal from './Modal.jsx';
 import Field from './Field.jsx';
 import VariantPicker from './VariantPicker.jsx';
 import OrderSuccess from './OrderSuccess.jsx';
+import AuthRequiredModal from './AuthRequiredModal.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { formatINR } from '../lib/format.js';
 import { variantError } from '../lib/variants.js';
 
-const EMPTY_FORM = { customerName: '', mobileNumber: '', address: '', pincode: '' };
-
-// Mirrors the server rules so the customer sees problems before submitting.
-function validate(form, quantity) {
-  const errors = {};
-  if (form.customerName.trim().length < 2) errors.customerName = 'Enter your full name';
-  if (!/^[6-9]\d{9}$/.test(form.mobileNumber.trim())) errors.mobileNumber = 'Enter a valid 10-digit mobile number';
-  if (form.address.trim().length < 10) errors.address = 'Enter your full delivery address';
-  if (!/^\d{6}$/.test(form.pincode.trim())) errors.pincode = 'Enter a valid 6-digit pincode';
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) errors.quantity = 'Quantity must be 1 to 10';
-  return errors;
-}
-
+// Order flow: guests are asked to log in or sign up. Customers without a complete profile are
+// sent to their profile. Everyone else confirms the order using the details saved on their account.
 export default function OrderModal({ product, onClose, initialQuantity = 1, initialSize = '', initialColor = '', onPlaced }) {
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [quantity, setQuantity] = useState(String(initialQuantity));
+  const { customer, ready } = useAuth();
+  const location = useLocation();
   const [size, setSize] = useState(initialSize);
   const [color, setColor] = useState(initialColor);
-  const [errors, setErrors] = useState({});
-  const [serverError, setServerError] = useState('');
+  const [quantity, setQuantity] = useState(initialQuantity);
+  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
-  const qty = Number(quantity) || 0;
-  const total = product.price * qty;
+  const effectiveColor = product.colors?.length === 1 ? product.colors[0].name : color;
+  const nextPath = location.pathname + location.search;
 
-  const setField = (key) => (e) => {
-    setForm((f) => ({ ...f, [key]: e.target.value }));
-    setErrors((prev) => ({ ...prev, [key]: undefined }));
-  };
+  if (!ready) return null;
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setServerError('');
+  if (!customer) {
+    return (
+      <AuthRequiredModal
+        open
+        onClose={onClose}
+        nextPath={nextPath}
+        message="Log in or sign up to place your order. Your delivery details are saved to your account."
+      />
+    );
+  }
 
-    const found = validate(form, qty);
-    const variantMsg = variantError(product, size, color);
-    if (variantMsg) found.variant = variantMsg;
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-
-    setSubmitting(true);
-    try {
-      const data = await api('/orders', {
-        method: 'POST',
-        body: {
-          customerName: form.customerName.trim(),
-          mobileNumber: form.mobileNumber.trim(),
-          address: form.address.trim(),
-          pincode: form.pincode.trim(),
-          productId: product._id,
-          quantity: qty,
-          size,
-          color,
-        },
-      });
-      setResult(data);
-      onPlaced?.(data);
-    } catch (err) {
-      setServerError(err.message);
-      toast.error(err.message);
-    } finally {
-      setSubmitting(false);
-    }
+  if (!customer.profileComplete) {
+    return (
+      <Modal open onClose={onClose} title="Complete your profile" maxWidth="max-w-md">
+        <div className="space-y-5">
+          <p className="text-sm text-neutral-700">
+            Add your mobile number, delivery address, and pincode in your profile before placing an order.
+          </p>
+          <Link to="/account" onClick={onClose} className="btn-primary w-full">
+            Go to my profile
+          </Link>
+        </div>
+      </Modal>
+    );
   }
 
   if (result) {
@@ -87,9 +67,32 @@ export default function OrderModal({ product, onClose, initialQuantity = 1, init
     );
   }
 
+  async function placeOrder() {
+    const msg = variantError(product, size, effectiveColor);
+    if (msg) {
+      setError(msg);
+      return;
+    }
+    setError('');
+    setSubmitting(true);
+    try {
+      const data = await api('/orders', {
+        method: 'POST',
+        body: { productId: product._id, quantity: Number(quantity), size, color: effectiveColor },
+      });
+      setResult(data);
+      onPlaced?.(data);
+    } catch (err) {
+      setError(err.message);
+      toast.error(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <Modal open onClose={onClose} title={`Order: ${product.name}`}>
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <div className="space-y-5">
         <div className="flex items-center gap-3 rounded-md bg-neutral-50 p-3">
           <img src={product.imageUrl} alt="" className="h-14 w-14 flex-shrink-0 rounded object-cover" />
           <div className="min-w-0">
@@ -101,55 +104,46 @@ export default function OrderModal({ product, onClose, initialQuantity = 1, init
         <VariantPicker
           product={product}
           size={size}
-          color={color}
+          color={effectiveColor}
           onSize={(s) => {
             setSize(s);
-            setErrors((prev) => ({ ...prev, variant: undefined }));
+            setError('');
           }}
           onColor={(c) => {
             setColor(c);
-            setErrors((prev) => ({ ...prev, variant: undefined }));
+            setError('');
           }}
-          error={errors.variant}
+          error={error}
         />
 
-        <Field label="Full name" error={errors.customerName}>
-          <input className="input" value={form.customerName} onChange={setField('customerName')} autoComplete="name" />
-        </Field>
-
-        <Field label="Mobile number" error={errors.mobileNumber} hint="Used to find your order when you track it.">
-          <input className="input" inputMode="numeric" maxLength={10} value={form.mobileNumber} onChange={setField('mobileNumber')} autoComplete="tel" />
-        </Field>
-
-        <Field label="Delivery address" error={errors.address}>
-          <textarea className="input min-h-[88px]" value={form.address} onChange={setField('address')} autoComplete="street-address" />
-        </Field>
-
-        <Field label="Pincode" error={errors.pincode}>
-          <input className="input" inputMode="numeric" maxLength={6} value={form.pincode} onChange={setField('pincode')} autoComplete="postal-code" />
-        </Field>
-
-        <Field label="Quantity" error={errors.quantity}>
-          <select className="input" value={quantity} onChange={(e) => setQuantity(e.target.value)}>
+        <Field label="Quantity">
+          <select className="input" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}
           </select>
         </Field>
 
-        <div className="flex items-center justify-between border-t border-neutral-200 pt-4">
-          <span className="text-sm text-neutral-600">Total</span>
-          <span className="text-lg font-semibold">{formatINR(total)}</span>
+        <div className="rounded-md border border-neutral-200 p-4 text-sm">
+          <div className="flex items-center justify-between">
+            <p className="font-medium text-neutral-900">Delivering to</p>
+            <Link to="/account" onClick={onClose} className="text-xs text-neutral-600 underline underline-offset-2">
+              Change in profile
+            </Link>
+          </div>
+          <p className="mt-2 text-neutral-800">{customer.name} · {customer.mobileNumber}</p>
+          <p className="text-neutral-600">{customer.address}, {customer.pincode}</p>
         </div>
 
-        {serverError && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{serverError}</p>
-        )}
+        <div className="flex items-center justify-between border-t border-neutral-200 pt-4">
+          <span className="text-sm text-neutral-600">Total</span>
+          <span className="text-lg font-semibold">{formatINR(product.price * Number(quantity))}</span>
+        </div>
 
-        <button type="submit" className="btn-primary w-full" disabled={submitting}>
+        <button type="button" className="btn-primary w-full" onClick={placeOrder} disabled={submitting}>
           {submitting ? 'Placing order…' : 'Place order'}
         </button>
-      </form>
+      </div>
     </Modal>
   );
 }
