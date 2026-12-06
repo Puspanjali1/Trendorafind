@@ -18,11 +18,26 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet());
+// Addresses allowed to call the API. The www and non-www shop addresses are both included.
+const allowedOrigins = [
+  'https://trendorafind.shop',
+  'https://www.trendorafind.shop',
+  'http://localhost:5173',
+  process.env.CLIENT_URL,
+]
+  .filter(Boolean)
+  .map((o) => o.replace(/\/$/, ''));
+
 app.use(
   cors({
-    origin: ["https://www.trendorafind.shop", "http://localhost:5173"],
+    origin(origin, callback) {
+      // Requests without an origin (health checks, server tools) are allowed.
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(null, false);
+    },
     credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'X-Cart-Id'],
   })
 );
 app.use(express.json({ limit: '100kb' }));
