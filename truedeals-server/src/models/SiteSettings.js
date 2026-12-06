@@ -15,6 +15,15 @@ const siteSettingsSchema = new mongoose.Schema(
       description: { type: String, default: '', maxlength: 500 },
       imageUrl: { type: String, default: '' },
       imageFileId: { type: String, default: '' },
+      buttonText: { type: String, default: '', maxlength: 40 },
+      buttonUrl: { type: String, default: '', maxlength: 300 },
+      updatedAt: { type: Date, default: null },
+    },
+    // Background music, shown to every visitor. Deleting it also turns off the party poppers.
+    music: {
+      url: { type: String, default: '' },
+      fileId: { type: String, default: '' },
+      partyPoppers: { type: Boolean, default: false },
       updatedAt: { type: Date, default: null },
     },
   },

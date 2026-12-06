@@ -3,7 +3,8 @@ import SiteSettings from '../models/SiteSettings.js';
 import DailyVisit from '../models/DailyVisit.js';
 import { imagekit } from '../config/imagekit.js';
 
-const POPUP_FOLDER = '/truedeals/popups';
+const POPUP_FOLDER = '/trendorafind/popups';
+const MUSIC_FOLDER = '/trendorafind/music';
 
 // Today's date in India time, as YYYY-MM-DD. Visitor counts reset at midnight India time.
 export function todayKey() {
@@ -61,9 +62,12 @@ function publicView(s) {
           title: s.popup.title,
           description: s.popup.description,
           imageUrl: s.popup.imageUrl,
+          buttonText: s.popup.buttonText,
+          buttonUrl: s.popup.buttonUrl,
         }
       : null;
-  return { marquee, popup };
+  const music = s.music.url ? { url: s.music.url, partyPoppers: s.music.partyPoppers } : null;
+  return { marquee, popup, music };
 }
 
 // GET /api/site (public)
@@ -81,7 +85,10 @@ export async function adminSite(req, res) {
       title: s.popup.title,
       description: s.popup.description,
       imageUrl: s.popup.imageUrl,
+      buttonText: s.popup.buttonText,
+      buttonUrl: s.popup.buttonUrl,
     },
+    music: { url: s.music.url, partyPoppers: s.music.partyPoppers },
   });
 }
 
@@ -99,7 +106,7 @@ export async function updateMarquee(req, res) {
 // PUT /api/admin/popup  (multipart: title, description, enabled, removeImage, optional "image")
 export async function updatePopup(req, res) {
   const s = await getSettings();
-  const { title, description, enabled, removeImage } = req.validated;
+  const { title, description, enabled, removeImage, buttonText, buttonUrl } = req.validated;
 
   if (enabled && !title && !description && !s.popup.imageUrl && !req.file) {
     return res.status(400).json({ message: 'Add a title, a description, or an image before turning the popup on' });
@@ -124,8 +131,49 @@ export async function updatePopup(req, res) {
 
   s.popup.title = title;
   s.popup.description = description;
+  s.popup.buttonText = buttonText;
+  s.popup.buttonUrl = buttonUrl;
   s.popup.enabled = enabled;
   s.popup.updatedAt = new Date();
   await s.save();
   res.json({ message: 'Popup saved' });
+}
+
+// PUT /api/admin/music  (multipart: optional "music" file, and partyPoppers)
+export async function updateMusic(req, res) {
+  const s = await getSettings();
+  const { partyPoppers } = req.validated;
+
+  if (req.file) {
+    if (!req.file.mimetype.startsWith('audio/')) {
+      return res.status(400).json({ message: 'Only audio files (MP3, WAV, OGG) can be uploaded' });
+    }
+    const upload = await imagekit.upload({
+      file: req.file.buffer,
+      fileName: `music-${Date.now()}-${req.file.originalname.replace(/[^\w.-]/g, '_')}`,
+      folder: MUSIC_FOLDER,
+    });
+    if (s.music.fileId) await imagekit.deleteFile(s.music.fileId).catch(() => {});
+    s.music.url = upload.url;
+    s.music.fileId = upload.fileId;
+  } else if (!s.music.url) {
+    return res.status(400).json({ message: 'Choose a music file to upload' });
+  }
+
+  s.music.partyPoppers = partyPoppers;
+  s.music.updatedAt = new Date();
+  await s.save();
+  res.json({ message: 'Music saved' });
+}
+
+// DELETE /api/admin/music  (removes the file and turns off the party poppers)
+export async function deleteMusic(req, res) {
+  const s = await getSettings();
+  if (s.music.fileId) await imagekit.deleteFile(s.music.fileId).catch(() => {});
+  s.music.url = '';
+  s.music.fileId = '';
+  s.music.partyPoppers = false;
+  s.music.updatedAt = null;
+  await s.save();
+  res.json({ message: 'Music removed' });
 }

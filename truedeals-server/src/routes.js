@@ -2,7 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { requireAdmin, requireCustomer, requireSeller } from './middleware/auth.js';
 import { loginLimiter, sensitiveLimiter, cartLimiter } from './middleware/rateLimit.js';
-import { uploadImage, uploadAvatar, uploadAudio, uploadProductImages } from './middleware/upload.js';
+import { uploadImage, uploadAvatar, uploadAudio, uploadProductImages, uploadMusic } from './middleware/upload.js';
 import { validate, schemas } from './utils/validators.js';
 import * as auth from './controllers/authController.js';
 import * as customerAuth from './controllers/customerAuthController.js';
@@ -229,6 +229,8 @@ router.get('/admin/site', requireAdmin, site.adminSite);
 router.get('/admin/visits', requireAdmin, site.todayVisits);
 router.patch('/admin/marquee', requireAdmin, validate(schemas.marqueeUpdate), site.updateMarquee);
 router.put('/admin/popup', requireAdmin, uploadImage, validate(schemas.popupUpdate), site.updatePopup);
+router.put('/admin/music', requireAdmin, uploadMusic, validate(schemas.musicUpdate), site.updateMusic);
+router.delete('/admin/music', requireAdmin, site.deleteMusic);
 
 // ---------- Admin: sellers (only the admin creates sellers) ----------
 router.get('/admin/sellers', requireAdmin, sellers.listAdmin);

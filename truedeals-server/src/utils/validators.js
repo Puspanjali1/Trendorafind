@@ -268,9 +268,15 @@ export const schemas = {
     enabled: z.preprocess((v) => v === true || v === 'true', z.boolean()),
   }),
 
+  musicUpdate: z.object({
+    partyPoppers: z.preprocess((v) => v === true || v === 'true', z.boolean()),
+  }),
+
   popupUpdate: z.object({
     title: z.string().trim().max(120, 'Title is too long').default(''),
     description: z.string().trim().max(500, 'Description is too long').default(''),
+    buttonText: z.string().trim().max(40, 'Button text is too long').default(''),
+    buttonUrl: z.string().trim().max(300, 'Link is too long').default(''),
     enabled: z.preprocess((v) => v === true || v === 'true', z.boolean()),
     removeImage: z.preprocess((v) => v === true || v === 'true', z.boolean()).optional(),
   }),

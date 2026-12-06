@@ -34,3 +34,9 @@ export const uploadAudio = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
 }).single('audio');
+
+// Background music file (MP3, WAV, OGG). The file type is checked in the controller.
+export const uploadMusic = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+}).single('music');

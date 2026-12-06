@@ -107,7 +107,7 @@ export default function Banners() {
       <div>
         <h1 className="text-2xl font-semibold text-neutral-900">Carousel</h1>
         <p className="mt-1 text-sm text-neutral-600">
-          Images here slide automatically on the shop page, oldest first. Recommended size: 1600 × 600 px.
+          Images here slide automatically on the shop page, oldest first. Recommended size: 1800 × 600 px (3:1 ratio). Keep the main text and picture in the centre, because phones show only the middle part of the banner.
         </p>
       </div>
 
@@ -147,7 +147,7 @@ export default function Banners() {
         <ul className="grid gap-4 sm:grid-cols-2">
           {banners.map((banner) => (
             <li key={banner._id} className="card overflow-hidden">
-              <img src={banner.imageUrl} alt={banner.altText} className="aspect-[16/6] w-full object-cover" />
+              <img src={banner.imageUrl} alt={banner.altText} className="aspect-[3/1] w-full object-cover" />
               <div className="flex items-center justify-between p-3">
                 <span className="truncate text-sm text-neutral-600">{banner.altText}</span>
                 <button
