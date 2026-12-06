@@ -17,25 +17,12 @@ const app = express();
 // Needed so rate limiting uses the real client IP behind a proxy (Render, Railway, etc.).
 app.set('trust proxy', 1);
 
-const allowedOrigins = [
-  'https://trendorafind.shop',
-  'https://www.trendorafind.shop',
-  'http://localhost:5173',
-  process.env.CLIENT_URL,
-].filter(Boolean).map((o) => o.replace(/\/$/, ''));
-
 app.use(helmet());
 app.use(
   cors({
-    origin(origin, callback) {
-      // Requests with no origin (such as health checks) are allowed.
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(null, false);
-    },
+    origin: process.env.CLIENT_URL,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    // X-Cart-Id is a custom header the cart uses, so it must be allowed too.
-    allowedHeaders: ['Content-Type', 'X-Cart-Id'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
   })
 );
 app.use(express.json({ limit: '100kb' }));
@@ -54,7 +41,7 @@ connectDB()
   .then(() => {
     startConfirmationJob();
     startVisitResetJob();
-    app.listen(PORT, () => console.log(`Truedeals API running on port ${PORT}`));
+    app.listen(PORT, () => console.log(`Trendorafind API running on port ${PORT}`));
   })
   .catch((err) => {
     console.error('Failed to start server:', err.message);

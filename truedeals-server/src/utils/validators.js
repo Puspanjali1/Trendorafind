@@ -82,6 +82,7 @@ export const schemas = {
       mobileNumber,
       password: z.string().min(8, 'Password must be at least 8 characters').max(200),
       confirmPassword: z.string(),
+      referralSlug: z.string().trim().max(10).optional(),
     })
     .refine((d) => d.password === d.confirmPassword, {
       message: 'Passwords do not match',
@@ -105,6 +106,7 @@ export const schemas = {
     .refine((d) => Object.values(d).some((v) => v !== undefined), { message: 'Nothing to update' }),
 
   orderCreate: z.object({
+    referralSlug: z.string().trim().max(10).optional(),
     productId: objectId,
     quantity: z.coerce.number().int().min(1, 'Minimum quantity is 1').max(10, 'Maximum quantity is 10'),
     size: variantText,
@@ -112,7 +114,7 @@ export const schemas = {
   }),
 
   // Cart checkout takes no body. Delivery details come from the customer's profile.
-  orderFromCart: z.object({}).passthrough(),
+  orderFromCart: z.object({ referralSlug: z.string().trim().max(10).optional() }).passthrough(),
 
   // Customer enters EITHER an Order ID OR a mobile number, never both.
   orderTrack: z
@@ -220,6 +222,44 @@ export const schemas = {
     })
     .refine((d) => Boolean(d.newEmail || d.newPassword), {
       message: 'Enter a new email or a new password',
+    }),
+
+  // Admin creates a seller. The admin sets the seller's login password.
+  sellerCreate: z.object({
+    name: z.string().trim().min(2, 'Enter the seller name').max(80),
+    email: z.string().trim().toLowerCase().email('Enter a valid email'),
+    password: z.string().min(8, 'Password must be at least 8 characters').max(200),
+  }),
+
+  sellerUpdate: z.object({
+    name: z.string().trim().min(2, 'Enter the seller name').max(80).optional(),
+    email: z.string().trim().toLowerCase().email('Enter a valid email').optional(),
+    password: z.string().min(8, 'Password must be at least 8 characters').max(200).optional(),
+    removeImage: z.preprocess((v) => v === true || v === 'true', z.boolean()).optional(),
+  }),
+
+  sellerLogin: z.object({
+    email: z.string().trim().toLowerCase().email('Enter a valid email'),
+    password: z.string().min(1, 'Password is required').max(200),
+  }),
+
+  sellerProfileUpdate: z
+    .object({
+      name: z.string().trim().min(2, 'Enter your name').max(80).optional(),
+      email: z.string().trim().toLowerCase().email('Enter a valid email').optional(),
+    })
+    .refine((d) => Object.values(d).some((v) => v !== undefined), { message: 'Nothing to update' }),
+
+  sellerRequestCreate: z
+    .object({
+      name: z.string().trim().min(2, 'Enter your name').max(80),
+      email: z.string().trim().toLowerCase().email('Enter a valid email'),
+      password: z.string().min(8, 'Password must be at least 8 characters').max(200),
+      confirmPassword: z.string(),
+    })
+    .refine((d) => d.password === d.confirmPassword, {
+      message: 'Passwords do not match',
+      path: ['confirmPassword'],
     }),
 
   marqueeUpdate: z.object({

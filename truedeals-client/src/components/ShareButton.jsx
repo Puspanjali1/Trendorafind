@@ -27,7 +27,7 @@ async function productPhotoFile(src) {
 export default function ShareButton({ product, compact = false }) {
   const [open, setOpen] = useState(false);
   const url = shareLinkFor(product);
-  const text = `${product.name} - ${formatINR(product.price)} at Truedeals`;
+  const text = `${product.name} - ${formatINR(product.price)} at Trendorafind`;
 
   // On phones this opens the system share menu, which can include the product photo.
   async function share() {

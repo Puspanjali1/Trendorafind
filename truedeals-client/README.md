@@ -1,6 +1,6 @@
-# Truedeals Client
+# Trendorafind Client
 
-React + Vite + Tailwind frontend for the Truedeals store. It works with the `truedeals-server` backend.
+React + Vite + Tailwind frontend for the Trendorafind store. It works with the `truedeals-server` backend.
 
 ## Setup
 

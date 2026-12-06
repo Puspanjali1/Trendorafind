@@ -108,7 +108,7 @@ export default function Tickets() {
                   key={i}
                   className={`rounded-lg p-3 text-sm ${r.by === 'admin' ? 'ml-6 bg-blue-50 text-blue-950' : 'mr-6 bg-neutral-100 text-neutral-800'}`}
                 >
-                  <p className="text-xs opacity-70">{r.by === 'admin' ? 'You (Truedeals)' : 'Customer'} · {formatDateTime(r.createdAt)}</p>
+                  <p className="text-xs opacity-70">{r.by === 'admin' ? 'You (Trendorafind)' : 'Customer'} · {formatDateTime(r.createdAt)}</p>
                   <p className="mt-1 whitespace-pre-line break-words">{r.message}</p>
                 </div>
               ))}

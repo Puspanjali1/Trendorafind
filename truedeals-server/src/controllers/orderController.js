@@ -1,6 +1,7 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import Cart from '../models/Cart.js';
+import Seller from '../models/Seller.js';
 import Customer from '../models/Customer.js';
 import { generateOrderId } from '../utils/orderId.js';
 import { resolveVariant } from '../utils/variants.js';
@@ -61,9 +62,21 @@ function summarize(items) {
 
 // Places an order for a logged-in customer. Name, mobile, address, and pincode are copied
 // from the profile at this moment, so later profile edits don't change past orders.
-async function placeOrder(customer, items) {
+// The seller credited with an order: the link the customer is on right now, otherwise the seller who
+// brought them in at signup.
+async function sellerForOrder(referralSlug, customer) {
+  if (referralSlug) {
+    const seller = await Seller.findOne({ slug: referralSlug.toLowerCase() }).select('_id').lean();
+    if (seller) return seller._id;
+  }
+  // Orders are only credited to a seller when they are placed from that seller's link.
+  return null;
+}
+
+async function placeOrder(customer, items, sellerId = null) {
   return createWithUniqueId({
     customerId: customer._id,
+    sellerId,
     customerName: customer.name,
     mobileNumber: customer.mobileNumber,
     address: customer.address,
@@ -155,7 +168,7 @@ export async function create(req, res) {
   const customer = await loadCompleteCustomer(req.customer.id, res);
   if (!customer) return;
 
-  const { productId, quantity, size, color } = req.validated;
+  const { productId, quantity, size, color, referralSlug } = req.validated;
 
   // The price comes from the database, never from the request body.
   const product = await Product.findById(productId).lean();
@@ -168,6 +181,7 @@ export async function create(req, res) {
     return res.status(400).json({ message: variant.error });
   }
 
+  const sellerId = await sellerForOrder(referralSlug, customer);
   const order = await placeOrder(customer, [
     {
       productId: product._id,
@@ -178,7 +192,7 @@ export async function create(req, res) {
       size: variant.size,
       color: variant.color,
     },
-  ]);
+  ], sellerId);
 
   res.status(201).json(receipt(order));
 }
@@ -225,7 +239,8 @@ export async function createFromCart(req, res) {
     });
   }
 
-  const order = await placeOrder(customer, items);
+  const sellerId = await sellerForOrder(req.body?.referralSlug, customer);
+  const order = await placeOrder(customer, items, sellerId);
   await Cart.updateOne({ cartId }, { $set: { items: [] } });
 
   res.status(201).json(receipt(order));
@@ -342,7 +357,11 @@ export async function listAdmin(req, res) {
     filter.$or = [{ orderId: rx }, { mobileNumber: rx }];
   }
 
-  const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(500).lean();
+  const orders = await Order.find(filter)
+    .populate('sellerId', 'name slug')
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .lean();
   res.json(orders);
 }
 
@@ -377,6 +396,8 @@ export async function updateStatus(req, res) {
   }
 
   await order.save();
+  // Include the seller name, so the admin list still shows it after the change.
+  await order.populate('sellerId', 'name slug');
   res.json(order);
 }
 

@@ -136,6 +136,7 @@ export default function Customers() {
               <p className="break-words font-medium text-neutral-900">{c.name}</p>
               <p className="break-all text-sm text-neutral-700">{c.email}</p>
               <p className="text-sm text-neutral-600">{c.mobileNumber}</p>
+              {c.referredBy && <p className="text-xs font-medium text-blue-700">By Seller: {c.referredBy.name}</p>}
               <p className="break-words text-xs text-neutral-500">
                 {c.address ? `${c.address}${c.pincode ? `, ${c.pincode}` : ''}` : 'No address yet'} · Joined {formatDateTime(c.createdAt)}
               </p>

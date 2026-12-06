@@ -182,6 +182,7 @@ export default function Orders() {
                   </div>
                   <p className="mt-2 font-medium text-neutral-900">{order.customerName}</p>
                   <p className="text-xs text-neutral-500">{order.mobileNumber}</p>
+                  {order.sellerId && <p className="text-xs font-medium text-blue-700">Seller: {order.sellerId.name}</p>}
                   <p className="mt-2 text-sm text-neutral-700">
                     {order.productName} × {order.quantity} · {formatINR(order.totalPrice)}
                   </p>
@@ -227,6 +228,7 @@ export default function Orders() {
                       <td className="px-4 py-3">
                         <p className="font-medium text-neutral-900">{order.customerName}</p>
                         <p className="text-xs text-neutral-500">{order.mobileNumber}</p>
+                  {order.sellerId && <p className="text-xs font-medium text-blue-700">Seller: {order.sellerId.name}</p>}
                       </td>
                       <td className="max-w-[180px] truncate px-4 py-3">{order.productName}</td>
                       <td className="px-4 py-3">{order.quantity}</td>
@@ -302,6 +304,12 @@ export default function Orders() {
               <dt className="text-neutral-500">Mobile</dt>
               <dd className="font-medium">{details.mobileNumber}</dd>
             </div>
+            {details.sellerId && (
+              <div>
+                <dt className="text-neutral-500">Seller</dt>
+                <dd className="font-medium text-blue-700">{details.sellerId.name}</dd>
+              </div>
+            )}
             <div className="sm:col-span-2">
               <dt className="text-neutral-500">Delivery address</dt>
               <dd className="font-medium break-words">{details.address}{details.pincode ? ` — ${details.pincode}` : ''}</dd>

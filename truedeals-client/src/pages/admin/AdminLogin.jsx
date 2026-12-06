@@ -40,7 +40,7 @@ export default function AdminLogin() {
       <div className="w-full max-w-sm">
         <Link to="/" className="mb-4 inline-flex text-sm text-neutral-600 hover:text-neutral-900">← Back to homepage</Link>
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src="/logo.png" alt="Truedeals" className="mb-3 h-14 w-auto" />
+          <img src="/logo.png" alt="Trendorafind" className="mb-3 h-14 w-auto" />
           <h1 className="text-xl font-semibold text-neutral-900">Admin login</h1>
           <p className="mt-1 text-sm text-neutral-600">Sign in to manage the store</p>
         </div>

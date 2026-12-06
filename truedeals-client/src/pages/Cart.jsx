@@ -13,6 +13,7 @@ import { api } from '../lib/api.js';
 import { cartHeaders } from '../lib/cart.js';
 import { formatINR } from '../lib/format.js';
 import { variantLabel } from '../lib/orders.js';
+import { currentReferral, currentSellerSlug, shopPath } from '../lib/referral.js';
 
 export default function Cart() {
   const { cart, ready, refresh, setQuantity, removeItem } = useCart();
@@ -35,7 +36,11 @@ export default function Cart() {
     if (!customer.profileComplete) return toast.error('Add your delivery address and pincode in your profile first');
     setPlacing(true);
     try {
-      const data = await api('/orders/from-cart', { method: 'POST', headers: cartHeaders() });
+      const data = await api('/orders/from-cart', {
+        method: 'POST',
+        headers: cartHeaders(),
+        body: { referralSlug: currentSellerSlug() },
+      });
       setPlacedOrder(data);
       refresh();
     } catch (err) {
@@ -51,6 +56,9 @@ export default function Cart() {
       <Header />
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
+        <Link to={shopPath('/')} className="mb-4 inline-flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-900">
+          ← Back to homepage
+        </Link>
         <h1 className="text-2xl font-semibold text-neutral-900">Your cart</h1>
 
         {!ready && <p className="mt-6 text-sm text-neutral-500">Loading cart…</p>}

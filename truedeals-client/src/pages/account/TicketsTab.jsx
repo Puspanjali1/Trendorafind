@@ -4,7 +4,7 @@ import TicketBadge from '../../components/TicketBadge.jsx';
 import { api } from '../../lib/api.js';
 import { formatDateTime } from '../../lib/format.js';
 
-// Help tickets: raise a question, then read the replies from the Truedeals team in the thread below it.
+// Help tickets: raise a question, then read the replies from the Trendorafind team in the thread below it.
 export default function TicketsTab() {
   const [tickets, setTickets] = useState(null);
   const [form, setForm] = useState({ subject: '', message: '' });
@@ -110,7 +110,7 @@ export default function TicketsTab() {
             {t.replies.map((r, i) =>
               r.by === 'admin' ? (
                 <div key={i} className="rounded-lg border border-blue-200 bg-blue-50 p-3">
-                  <p className="text-xs font-semibold text-blue-900">Response from Truedeals · {formatDateTime(r.createdAt)}</p>
+                  <p className="text-xs font-semibold text-blue-900">Response from Trendorafind · {formatDateTime(r.createdAt)}</p>
                   <p className="mt-1 whitespace-pre-line break-words text-sm text-blue-950">{r.message}</p>
                 </div>
               ) : (

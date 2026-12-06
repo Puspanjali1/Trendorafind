@@ -1,6 +1,6 @@
-# Truedeals API
+# Trendorafind API
 
-Express and MongoDB backend for the Truedeals e-commerce site. This folder is the `/server` part of the project. The React frontend (`/client`) is built separately.
+Express and MongoDB backend for the Trendorafind e-commerce site. This folder is the `/server` part of the project. The React frontend (`/client`) is built separately.
 
 ## Setup
 

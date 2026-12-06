@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { Eye, EyeOff } from 'lucide-react';
 import Field from '../components/Field.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { safeNext } from '../lib/next.js';
+import { afterAuthPath, currentSellerSlug } from '../lib/referral.js';
 
 const EMPTY = { name: '', email: '', mobileNumber: '', password: '', confirmPassword: '' };
 
@@ -22,7 +22,7 @@ export default function Signup() {
   const { signup } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = safeNext(params.get('next'), null);
+  const next = afterAuthPath(params.get('next'));
 
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -50,9 +50,10 @@ export default function Signup() {
         mobileNumber: form.mobileNumber.trim(),
         password: form.password,
         confirmPassword: form.confirmPassword,
+        referralSlug: currentSellerSlug(),
       });
       toast.success('Account created. Add your delivery address in your profile.');
-      navigate(next ?? '/account', { replace: true });
+      navigate(next, { replace: true });
     } catch (err) {
       setServerError(err.message);
     } finally {
@@ -77,7 +78,7 @@ export default function Signup() {
         <Link to="/" className="mb-4 inline-flex text-sm text-neutral-600 hover:text-neutral-900">← Back to homepage</Link>
         <div className="mb-6 flex flex-col items-center text-center">
           <Link to="/" aria-label="Back to shop">
-            <img src="/logo.png" alt="Truedeals" className="mb-4 h-14 w-auto" />
+            <img src="/logo.png" alt="Trendorafind" className="mb-4 h-14 w-auto" />
           </Link>
           <h1 className="text-xl font-semibold text-neutral-900">Create your account</h1>
           <p className="mt-1 text-sm text-neutral-600">You'll add your delivery address after signing up.</p>

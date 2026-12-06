@@ -32,6 +32,7 @@ const orderSchema = new mongoose.Schema(
   {
     orderId: { type: String, required: true, unique: true, index: true },
     customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null, index: true },
+    sellerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Seller', default: null, index: true },
     customerName: { type: String, required: true, trim: true },
     mobileNumber: { type: String, required: true, index: true },
     address: { type: String, required: true, trim: true },

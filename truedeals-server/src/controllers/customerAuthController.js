@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import Customer from '../models/Customer.js';
+import Seller from '../models/Seller.js';
 import { CUSTOMER_COOKIE } from '../middleware/auth.js';
 import { cookieBase } from '../utils/cookies.js';
 
@@ -35,7 +36,9 @@ function startSession(res, customer) {
 
 // POST /api/auth/signup
 export async function signup(req, res) {
-  const { name, email, mobileNumber, password } = req.validated;
+  const { name, email, mobileNumber, password, referralSlug } = req.validated;
+  // Credit the seller whose link was used, if the code belongs to a real seller.
+  const seller = referralSlug ? await Seller.findOne({ slug: referralSlug.toLowerCase() }).select('_id').lean() : null;
 
   if (await Customer.exists({ email })) {
     return res.status(409).json({ message: 'An account with this email already exists. Please log in.' });
@@ -46,6 +49,7 @@ export async function signup(req, res) {
     email,
     mobileNumber,
     passwordHash: await bcrypt.hash(password, 12),
+    referredBy: seller?._id ?? null,
   });
 
   startSession(res, customer);
@@ -63,6 +67,8 @@ export async function login(req, res) {
     return res.status(401).json({ message: 'Incorrect email or password' });
   }
 
+  customer.lastLoginAt = new Date();
+  await customer.save();
   startSession(res, customer);
   res.json(toProfile(customer));
 }

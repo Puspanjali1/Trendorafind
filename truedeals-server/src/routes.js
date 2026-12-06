@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { requireAdmin, requireCustomer } from './middleware/auth.js';
+import { requireAdmin, requireCustomer, requireSeller } from './middleware/auth.js';
 import { loginLimiter, sensitiveLimiter, cartLimiter } from './middleware/rateLimit.js';
 import { uploadImage, uploadAvatar, uploadAudio, uploadProductImages } from './middleware/upload.js';
 import { validate, schemas } from './utils/validators.js';
@@ -16,6 +16,9 @@ import * as voice from './controllers/voiceController.js';
 import * as tickets from './controllers/ticketController.js';
 import * as adminCustomers from './controllers/adminCustomerController.js';
 import * as site from './controllers/siteController.js';
+import * as sellers from './controllers/sellerController.js';
+import * as sellerPortal from './controllers/sellerPortalController.js';
+import * as sellerTickets from './controllers/sellerTicketController.js';
 
 const router = Router();
 
@@ -33,6 +36,33 @@ router.get('/products/:id', products.getOne);
 router.get('/products/:id/similar', products.similar);
 router.get('/banners', banners.listPublic);
 router.get('/site', site.publicSite);
+router.get('/sellers/resolve/:slug', sellers.resolve);
+router.post('/seller-requests', sensitiveLimiter, validate(schemas.sellerRequestCreate), sellers.requestCreate);
+
+// ---------- Seller portal (sellers only) ----------
+router.post('/seller/login', loginLimiter, validate(schemas.sellerLogin), sellerPortal.login);
+router.post('/seller/logout', sellerPortal.logout);
+router.get('/seller/me', requireSeller, sellerPortal.me);
+router.patch(
+  '/seller/profile',
+  requireSeller,
+  sensitiveLimiter,
+  validate(schemas.sellerProfileUpdate),
+  sellerPortal.updateProfile
+);
+router.post('/seller/avatar', requireSeller, sensitiveLimiter, uploadImage, sellerPortal.uploadAvatar);
+router.get('/seller/orders', requireSeller, sellerPortal.orders);
+router.get('/seller/tickets', requireSeller, sellerTickets.listMine);
+router.post('/seller/tickets', requireSeller, sensitiveLimiter, validate(schemas.ticketCreate), sellerTickets.create);
+router.post(
+  '/seller/tickets/:id/reply',
+  requireSeller,
+  sensitiveLimiter,
+  validate(schemas.ticketReply),
+  sellerTickets.sellerReply
+);
+router.get('/seller/notifications', requireSeller, sellerTickets.notifications);
+router.post('/seller/notifications/read', requireSeller, sellerTickets.markNotificationsRead);
 router.post('/visits', cartLimiter, site.visitLogger, site.recordVisit);
 router.post('/voice/transcribe', sensitiveLimiter, uploadAudio, voice.transcribe);
 router.post('/help', sensitiveLimiter, validate(schemas.helpCreate), help.create);
@@ -199,6 +229,30 @@ router.get('/admin/site', requireAdmin, site.adminSite);
 router.get('/admin/visits', requireAdmin, site.todayVisits);
 router.patch('/admin/marquee', requireAdmin, validate(schemas.marqueeUpdate), site.updateMarquee);
 router.put('/admin/popup', requireAdmin, uploadImage, validate(schemas.popupUpdate), site.updatePopup);
+
+// ---------- Admin: sellers (only the admin creates sellers) ----------
+router.get('/admin/sellers', requireAdmin, sellers.listAdmin);
+router.post('/admin/sellers', requireAdmin, uploadImage, validate(schemas.sellerCreate), sellers.create);
+router.patch('/admin/sellers/:id', requireAdmin, uploadImage, validate(schemas.sellerUpdate), sellers.update);
+router.delete('/admin/sellers/:id', requireAdmin, sellers.remove);
+router.get('/admin/seller-requests', requireAdmin, sellers.listRequests);
+router.patch('/admin/seller-requests/:id/accept', requireAdmin, sellers.acceptRequest);
+router.patch('/admin/seller-requests/:id/cancel', requireAdmin, sellers.cancelRequest);
+router.get('/admin/seller-tickets', requireAdmin, validate(schemas.ticketFilter, 'query'), sellerTickets.listAll);
+router.post(
+  '/admin/seller-tickets/:id/reply',
+  requireAdmin,
+  validate(schemas.ticketReply),
+  sellerTickets.adminReply
+);
+router.delete('/admin/seller-tickets/:id', requireAdmin, sellerTickets.adminDelete);
+router.patch(
+  '/admin/seller-tickets/:id/status',
+  requireAdmin,
+  validate(schemas.ticketStatus),
+  sellerTickets.adminSetStatus
+);
+router.delete('/admin/seller-requests/:id', requireAdmin, sellers.deleteRequest);
 
 router.get('/admin/help', requireAdmin, help.listAdmin);
 router.patch('/admin/help/:id/resolve', requireAdmin, help.resolve);

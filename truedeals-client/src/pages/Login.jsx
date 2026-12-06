@@ -4,13 +4,13 @@ import toast from 'react-hot-toast';
 import { Eye, EyeOff } from 'lucide-react';
 import Field from '../components/Field.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { safeNext } from '../lib/next.js';
+import { afterAuthPath } from '../lib/referral.js';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = safeNext(params.get('next'));
+  const next = afterAuthPath(params.get('next'));
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -44,7 +44,7 @@ export default function Login() {
         <Link to="/" className="mb-4 inline-flex text-sm text-neutral-600 hover:text-neutral-900">← Back to homepage</Link>
         <div className="mb-6 flex flex-col items-center text-center">
           <Link to="/" aria-label="Back to shop">
-            <img src="/logo.png" alt="Truedeals" className="mb-4 h-14 w-auto" />
+            <img src="/logo.png" alt="Trendorafind" className="mb-4 h-14 w-auto" />
           </Link>
           <h1 className="text-xl font-semibold text-neutral-900">Log in</h1>
           <p className="mt-1 text-sm text-neutral-600">Log in to order, track, and manage your orders.</p>
@@ -83,7 +83,7 @@ export default function Login() {
         </form>
 
         <p className="mt-6 text-center text-sm text-neutral-600">
-          New to Truedeals?{' '}
+          New to Trendorafind?{' '}
           <Link to={`/signup?next=${encodeURIComponent(next)}`} className="font-medium text-neutral-900 underline underline-offset-2">
             Create an account
           </Link>

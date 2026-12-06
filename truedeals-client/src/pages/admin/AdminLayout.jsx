@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { HelpCircle, Images, LayoutDashboard, LogOut, Megaphone, MessageSquare, Package, RotateCcw, ShoppingCart, Users } from 'lucide-react';
+import { HelpCircle, Images, LayoutDashboard, LogOut, Megaphone, MessageSquare, Package, RotateCcw, ShoppingCart, Store, Users } from 'lucide-react';
 import { api } from '../../lib/api.js';
 
 const LINKS = [
@@ -11,6 +11,7 @@ const LINKS = [
   { to: 'returns', label: 'Returns', icon: RotateCcw },
   { to: 'customers', label: 'Customers', icon: Users },
   { to: 'site', label: 'Site notices', icon: Megaphone },
+  { to: 'sellers', label: 'Sellers', icon: Store },
   { to: 'tickets', label: 'Help tickets', icon: MessageSquare },
   { to: 'help', label: 'Help queries', icon: HelpCircle },
 ];
@@ -51,7 +52,7 @@ export default function AdminLayout() {
       <aside className="border-b border-neutral-200 bg-white md:flex md:min-h-screen md:w-56 md:flex-col md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-5 py-4 md:block">
           <Link to="/admin" className="flex items-center gap-2 text-neutral-900">
-            <img src="/logo.png" alt="Truedeals" className="h-10 w-auto" />
+            <img src="/logo.png" alt="Trendorafind" className="h-10 w-auto" />
             <span className="text-sm text-neutral-500">Admin</span>
           </Link>
           <button type="button" onClick={logout} className="text-sm text-neutral-600 hover:text-neutral-900 md:hidden">

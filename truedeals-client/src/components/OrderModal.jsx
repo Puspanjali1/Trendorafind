@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { formatINR } from '../lib/format.js';
 import { variantError } from '../lib/variants.js';
+import { currentReferral, currentSellerSlug } from '../lib/referral.js';
 
 // Order flow: guests are asked to log in or sign up. Customers without a complete profile are
 // sent to their profile. Everyone else confirms the order using the details saved on their account.
@@ -78,7 +79,13 @@ export default function OrderModal({ product, onClose, initialQuantity = 1, init
     try {
       const data = await api('/orders', {
         method: 'POST',
-        body: { productId: product._id, quantity: Number(quantity), size, color: effectiveColor },
+        body: {
+          productId: product._id,
+          quantity: Number(quantity),
+          size,
+          color: effectiveColor,
+          referralSlug: currentSellerSlug(),
+        },
       });
       setResult(data);
       onPlaced?.(data);

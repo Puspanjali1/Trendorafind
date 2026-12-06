@@ -12,8 +12,12 @@ export async function list(req, res) {
     const rx = new RegExp(escapeRegex(search), 'i');
     filter.$or = [{ name: rx }, { email: rx }, { mobileNumber: rx }];
   }
-  const customers = await Customer.find(filter).sort({ createdAt: -1 }).limit(500).lean();
-  res.json(customers.map((c) => ({ ...toProfile(c), createdAt: c.createdAt })));
+  const customers = await Customer.find(filter)
+    .populate('referredBy', 'name slug')
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .lean();
+  res.json(customers.map((c) => ({ ...toProfile(c), createdAt: c.createdAt, referredBy: c.referredBy ?? null })));
 }
 
 // PATCH /api/admin/customers/:id

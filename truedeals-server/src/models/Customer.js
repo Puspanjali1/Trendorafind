@@ -11,6 +11,9 @@ const customerSchema = new mongoose.Schema(
     pincode: { type: String, default: '' },
     avatarUrl: { type: String, default: '' },
     avatarFileId: { type: String, default: '' },
+    // The seller whose link the customer signed up through. Set once, at signup.
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Seller', default: null, index: true },
+    lastLoginAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

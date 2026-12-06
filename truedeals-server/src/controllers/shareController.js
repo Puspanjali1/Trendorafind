@@ -22,8 +22,8 @@ export async function shareProduct(req, res) {
 
   const target = `${clientUrl}/product/${id}`;
   const image = normalizedColors(product)[0]?.images[0] ?? product.imageUrl ?? '';
-  const title = `${product.name} - Rs ${product.price} | Truedeals`;
-  const description = (product.description || 'Shop this product at Truedeals').slice(0, 200);
+  const title = `${product.name} - Rs ${product.price} | Trendorafind`;
+  const description = (product.description || 'Shop this product at Trendorafind').slice(0, 200);
   const pageUrl = `${clientUrl}/share/product/${id}`;
 
   res

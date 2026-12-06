@@ -4,6 +4,7 @@ import { Menu, ShoppingCart, X } from 'lucide-react';
 import HelpModal from './HelpModal.jsx';
 import AuthRequiredModal from './AuthRequiredModal.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { shopPath } from '../lib/referral.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const navLink = ({ isActive }) =>
@@ -39,18 +40,13 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-        <Link to="/" aria-label="Truedeals home" className="flex flex-shrink-0 items-center">
-          <img src="/logo.png" alt="Truedeals" className="h-10 w-auto sm:h-12" />
+        <Link to="/" aria-label="Trendorafind home" className="flex flex-shrink-0 items-center">
+          <img src="/logo.png" alt="Trendorafind" className="h-10 w-auto sm:h-12" />
         </Link>
 
         <div className="flex flex-shrink-0 items-center gap-3 sm:gap-4 lg:gap-6">
           <nav className="hidden items-center gap-5 md:flex lg:gap-6">
-            <NavLink to="/" end className={navLink}>Home</NavLink>
-            {customer && (
-              <button type="button" onClick={openTrack} className="text-sm text-neutral-600 hover:text-neutral-900">
-                Track Your Order
-              </button>
-            )}
+            <NavLink to={shopPath('/seller/login')} className={navLink}>Seller</NavLink>
             <button type="button" onClick={openHelp} className="text-sm text-neutral-600 hover:text-neutral-900">
               Help
             </button>
@@ -105,12 +101,7 @@ export default function Header() {
 
       {menuOpen && (
         <nav className="border-t border-neutral-200 bg-white px-4 py-2 md:hidden">
-          <NavLink to="/" end className={mobileLink} onClick={() => setMenuOpen(false)}>Home</NavLink>
-          {customer && (
-            <button type="button" onClick={openTrack} className="block w-full py-2 text-left text-base text-neutral-700">
-              Track Your Order
-            </button>
-          )}
+          <NavLink to={shopPath('/seller/login')} className={mobileLink} onClick={() => setMenuOpen(false)}>Seller</NavLink>
           <button type="button" onClick={openHelp} className="block w-full py-2 text-left text-base text-neutral-700">
             Help
           </button>

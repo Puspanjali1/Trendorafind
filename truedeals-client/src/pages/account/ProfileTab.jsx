@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
+import { shopPath } from '../../lib/referral.js';
 import { Camera, LogOut } from 'lucide-react';
 import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -20,6 +22,7 @@ function validate(f) {
 
 export default function ProfileTab() {
   const { customer, updateCustomer, logout } = useAuth();
+  const navigate = useNavigate();
   const fileRef = useRef(null);
   const [form, setForm] = useState({
     name: customer.name,
@@ -36,6 +39,12 @@ export default function ProfileTab() {
     setForm((f) => ({ ...f, [key]: e.target.value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
+
+  // Leave this page first, so the account page doesn't redirect to login, then log out.
+  async function handleLogout() {
+    navigate(shopPath('/'), { replace: true });
+    await logout();
+  }
 
   async function uploadPhoto(e) {
     const file = e.target.files?.[0];
@@ -144,7 +153,7 @@ export default function ProfileTab() {
         <div className="sm:col-span-2 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <button
             type="button"
-            onClick={logout}
+            onClick={handleLogout}
             className="inline-flex items-center justify-center gap-2 text-sm text-neutral-600 hover:text-neutral-900"
           >
             <LogOut size={16} /> Log out

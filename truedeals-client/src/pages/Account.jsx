@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { shopPath } from '../lib/referral.js';
 import Header from '../components/Header.jsx';
 import ProfileTab from './account/ProfileTab.jsx';
 import OrdersTab from './account/OrdersTab.jsx';
@@ -21,7 +22,7 @@ export default function Account() {
     return <div className="flex min-h-screen items-center justify-center text-sm text-neutral-500">Loading…</div>;
   }
   if (!customer) {
-    return <Navigate to="/login?next=/account" replace />;
+    return <Navigate to={shopPath('/login?next=/account')} replace />;
   }
 
   return (
