@@ -160,10 +160,15 @@ export async function listRequests(req, res) {
 // PATCH /api/admin/seller-requests/:id/accept
 // Creates the seller straight away, using the name, email, and password from the request.
 export async function acceptRequest(req, res) {
-  const request = await SellerRequest.findById(req.params.id);
+  const request = await SellerRequest.findById(req.params.id).lean();
   if (!request) return res.status(404).json({ message: 'Request not found' });
   if (request.status !== 'New') {
     return res.status(409).json({ message: 'This request has already been handled' });
+  }
+  if (!request.passwordHash) {
+    return res.status(409).json({
+      message: 'This request was sent before passwords were collected. Ask the person to send it again.',
+    });
   }
   if (await Seller.exists({ email: request.email })) {
     return res.status(409).json({ message: 'A seller already uses this email' });
@@ -175,21 +180,19 @@ export async function acceptRequest(req, res) {
     passwordHash: request.passwordHash,
     slug: await generateSellerSlug(),
   });
-  request.status = 'Accepted';
-  await request.save();
-  res.json({ request, seller: toSellerView(seller) });
+  await SellerRequest.updateOne({ _id: request._id }, { $set: { status: 'Accepted' } });
+  res.json({ seller: toSellerView(seller) });
 }
 
 // PATCH /api/admin/seller-requests/:id/cancel
 export async function cancelRequest(req, res) {
-  const request = await SellerRequest.findById(req.params.id);
+  const request = await SellerRequest.findById(req.params.id).lean();
   if (!request) return res.status(404).json({ message: 'Request not found' });
   if (request.status !== 'New') {
     return res.status(409).json({ message: 'This request has already been handled' });
   }
-  request.status = 'Cancelled';
-  await request.save();
-  res.json(request);
+  await SellerRequest.updateOne({ _id: request._id }, { $set: { status: 'Cancelled' } });
+  res.json({ message: 'Request cancelled' });
 }
 
 // DELETE /api/admin/seller-requests/:id

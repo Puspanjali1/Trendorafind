@@ -6,7 +6,6 @@ import Cart from './pages/Cart.jsx';
 import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
 import Account from './pages/Account.jsx';
-import Track from './pages/Track.jsx';
 import SellerLogin from './pages/SellerLogin.jsx';
 import SellerDashboard from './pages/SellerDashboard.jsx';
 import RequireCustomer from './components/RequireCustomer.jsx';
@@ -51,7 +50,6 @@ function ShopRoutes({ location }) {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/account" element={<Account />} />
-        <Route path="/track" element={<RequireCustomer><Track /></RequireCustomer>} />
         <Route path="/seller/login" element={<SellerLogin />} />
         <Route path="/seller" element={<SellerDashboard />} />
 

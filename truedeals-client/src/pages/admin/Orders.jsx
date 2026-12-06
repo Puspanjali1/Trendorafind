@@ -76,7 +76,7 @@ export default function Orders() {
         body: { status: newStatus },
       });
       setOrders((list) => list.map((o) => (o._id === updated._id ? updated : o)));
-      toast.success(`Order ${order.orderId} is now ${newStatus}`);
+      toast.success(`Status changed to ${newStatus}`);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -99,7 +99,7 @@ export default function Orders() {
         toast.success(`${data.deleted} ${deleteTarget.status.toLowerCase()} order(s) deleted permanently`);
       } else {
         await api(`/admin/orders/${deleteTarget.order._id}`, { method: 'DELETE' });
-        toast.success(`Order ${deleteTarget.order.orderId} deleted permanently`);
+        toast.success('Order deleted permanently');
         setDetails(null);
       }
       setDeleteTarget(null);
@@ -120,7 +120,7 @@ export default function Orders() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-neutral-900">Orders</h1>
-        <p className="mt-1 text-sm text-neutral-600">Search by Order ID or mobile number, filter by status, and update progress.</p>
+        <p className="mt-1 text-sm text-neutral-600">Search by mobile number, filter by status, and update progress.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -144,7 +144,7 @@ export default function Orders() {
         <form onSubmit={submitSearch} className="flex min-w-0 flex-1 gap-2">
           <input
             className="input min-w-0 flex-1"
-            placeholder="Order ID or mobile number"
+            placeholder="Mobile number"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
@@ -177,7 +177,6 @@ export default function Orders() {
               return (
                 <li key={order._id} className={`card p-4 ${cancelled ? 'bg-red-50/60' : ''}`}>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-sm text-neutral-900">{order.orderId}</span>
                     <StatusBadge status={order.status} />
                   </div>
                   <p className="mt-2 font-medium text-neutral-900">{order.customerName}</p>
@@ -209,7 +208,6 @@ export default function Orders() {
             <table className="min-w-full divide-y divide-neutral-200 text-sm">
               <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Order ID</th>
                   <th className="px-4 py-3 font-medium">Customer</th>
                   <th className="px-4 py-3 font-medium">Product</th>
                   <th className="px-4 py-3 font-medium">Qty</th>
@@ -224,7 +222,6 @@ export default function Orders() {
                   const cancelled = order.status === 'Cancelled';
                   return (
                     <tr key={order._id} className={cancelled ? 'bg-red-50/60 text-neutral-500' : 'hover:bg-neutral-50'}>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono">{order.orderId}</td>
                       <td className="px-4 py-3">
                         <p className="font-medium text-neutral-900">{order.customerName}</p>
                         <p className="text-xs text-neutral-500">{order.mobileNumber}</p>
@@ -258,7 +255,7 @@ export default function Orders() {
       <ConfirmModal
         open={Boolean(cancelTarget)}
         title="Cancel this order?"
-        message={`Order ${cancelTarget?.orderId} will be marked Cancelled and will not be confirmed or delivered.`}
+        message="This order will be marked Cancelled and will not be confirmed or delivered."
         confirmLabel="Yes, cancel order"
         cancelLabel="Keep order"
         danger
@@ -276,7 +273,7 @@ export default function Orders() {
         message={
           deleteTarget?.kind === 'bulk'
             ? `Every ${deleteTarget.status.toLowerCase()} order will be removed from the database. This cannot be undone.`
-            : `Order ${deleteTarget?.order?.orderId} will be removed from the database. This cannot be undone.`
+            : 'This order will be removed from the database. This cannot be undone.'
         }
         confirmLabel="Delete permanently"
         danger
@@ -285,7 +282,7 @@ export default function Orders() {
         onClose={() => setDeleteTarget(null)}
       />
 
-      <Modal open={Boolean(details)} onClose={() => setDetails(null)} title={`Order ${details?.orderId ?? ''}`}>
+      <Modal open={Boolean(details)} onClose={() => setDetails(null)} title="Order details">
         {details && (
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>

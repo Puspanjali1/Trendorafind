@@ -87,7 +87,6 @@ export default function OrdersTab() {
           <article key={order.orderId} className="card space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-mono text-sm font-semibold text-neutral-900">{order.orderId}</p>
                 <p className="text-xs text-neutral-500">Placed {formatDateTime(order.createdAt)}</p>
               </div>
               <StatusBadge status={order.status} />
@@ -156,7 +155,7 @@ export default function OrdersTab() {
       <ConfirmModal
         open={Boolean(cancelTarget)}
         title="Cancel this order?"
-        message={`Order ${cancelTarget?.orderId} will be cancelled. This cannot be undone.`}
+        message="This order will be cancelled. This cannot be undone."
         confirmLabel="Yes, cancel order"
         cancelLabel="Keep order"
         danger
@@ -167,7 +166,7 @@ export default function OrdersTab() {
 
       <Modal open={Boolean(returnTarget)} onClose={() => setReturnTarget(null)} title="Return this order?" maxWidth="max-w-md">
         <div className="space-y-4">
-          <p className="text-sm text-neutral-700">Tell us why you're returning order {returnTarget?.orderId} (optional).</p>
+          <p className="text-sm text-neutral-700">Tell us why you're returning this order (optional).</p>
           <textarea
             className="input min-h-[96px]"
             maxLength={500}

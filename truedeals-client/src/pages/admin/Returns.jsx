@@ -36,7 +36,7 @@ export default function Returns() {
     setSavingId(order._id);
     try {
       await api(`/admin/returns/${order._id}/status`, { method: 'PATCH', body: { status } });
-      toast.success(`Return for ${order.orderId} is now ${status.toLowerCase()}`);
+      toast.success(`Return is now ${status.toLowerCase()}`);
       load();
     } catch (err) {
       toast.error(err.message);
@@ -89,7 +89,6 @@ export default function Returns() {
               <li key={order._id} className="card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono text-sm text-neutral-900">{order.orderId}</p>
                     <p className="mt-1 font-medium text-neutral-900">{order.customerName}</p>
                     <p className="text-xs text-neutral-500">{order.mobileNumber}</p>
                   </div>
