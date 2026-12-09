@@ -28,9 +28,9 @@ export default function ProductCard({ product, onOrder }) {
 
   return (
     <article className="card flex flex-col overflow-hidden">
-      <Link to={`/product/${product._id}`} className="flex flex-1 flex-col">
-        <div className="relative aspect-square bg-neutral-100">
-          <div className="no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto">
+      <Link to={`/product/${product._id}`} className="flex flex-col">
+        <div className="relative aspect-square overflow-hidden bg-neutral-100">
+          <div className="no-scrollbar absolute inset-0 flex snap-x snap-mandatory overflow-x-auto">
             {allPhotos.map((src, i) => (
               <img
                 key={src + i}
@@ -47,8 +47,8 @@ export default function ProductCard({ product, onOrder }) {
             </span>
           )}
         </div>
-        <div className="flex flex-1 flex-col gap-1.5 p-3 pb-2 sm:p-4 sm:pb-3">
-          <h3 className="line-clamp-2 text-sm font-medium text-neutral-900 sm:text-base">{product.name}</h3>
+        <div className="flex flex-col gap-1.5 p-3 pb-2 sm:p-4 sm:pb-3">
+          <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-medium text-neutral-900 sm:min-h-[3rem] sm:text-base">{product.name}</h3>
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-semibold text-neutral-900">{formatINR(product.price)}</span>
             {hasOriginal && (
@@ -58,7 +58,7 @@ export default function ProductCard({ product, onOrder }) {
         </div>
       </Link>
 
-      <div className="flex flex-col gap-2 p-3 pt-0 sm:p-4 sm:pt-0">
+      <div className="mt-auto flex flex-col gap-2 p-3 pt-0 sm:p-4 sm:pt-0">
         {line ? (
           <QuantityStepper
             value={line.quantity}

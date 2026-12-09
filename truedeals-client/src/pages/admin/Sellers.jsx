@@ -277,6 +277,19 @@ export default function Sellers() {
                     <p className="break-words font-medium text-neutral-900">{s.name}</p>
                     <p className="break-all text-sm text-neutral-700">{s.email}</p>
                     <p className="text-xs text-neutral-500">Created {formatDateTime(s.createdAt)}</p>
+                    <div className="mt-3 rounded-md bg-neutral-50 p-3 text-sm">
+                      <p className="mb-2 text-xs font-semibold text-neutral-700">Payment details</p>
+                      {s.payout?.upiId || s.payout?.accountNumber ? (
+                        <dl className="grid gap-2 sm:grid-cols-2">
+                          <div><dt className="text-xs text-neutral-500">UPI ID</dt><dd className="break-all">{s.payout?.upiId || '—'}</dd></div>
+                          <div><dt className="text-xs text-neutral-500">Account holder</dt><dd>{s.payout?.accountHolderName || '—'}</dd></div>
+                          <div><dt className="text-xs text-neutral-500">Account number</dt><dd>{s.payout?.accountNumber || '—'}</dd></div>
+                          <div><dt className="text-xs text-neutral-500">IFSC</dt><dd>{s.payout?.ifsc || '—'}</dd></div>
+                        </dl>
+                      ) : (
+                        <p className="text-neutral-500">Not added yet</p>
+                      )}
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <button type="button" className="btn-secondary !py-1.5 text-xs" onClick={() => openEdit(s)}>

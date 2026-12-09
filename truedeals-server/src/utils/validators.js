@@ -5,7 +5,7 @@ import {
   ORDER_ID_RE,
   CATEGORIES,
   RETURN_STATUSES,
-  SIZES,
+  ALL_SIZES,
   TICKET_STATUSES,
   MAX_COLOR_IMAGES,
 } from './constants.js';
@@ -64,7 +64,7 @@ const productFields = z.object({
   price: z.coerce.number().min(0, 'Price cannot be negative'),
   originalPrice: optionalPrice,
   category: z.enum(CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category' }) }).optional(),
-  sizes: fromJson(z.array(z.enum(SIZES)).max(SIZES.length)).optional(),
+  sizes: fromJson(z.array(z.enum(ALL_SIZES)).max(ALL_SIZES.length)).optional(),
   colors: fromJson(z.array(colorInput).max(20)).optional(),
 });
 
@@ -241,6 +241,14 @@ export const schemas = {
   sellerLogin: z.object({
     email: z.string().trim().toLowerCase().email('Enter a valid email'),
     password: z.string().min(1, 'Password is required').max(200),
+  }),
+
+  // Where admin payments go. Empty values clear a field.
+  sellerPayoutUpdate: z.object({
+    upiId: z.string().trim().max(100).refine((v) => v === '' || /^[\w.\-]{2,256}@[A-Za-z]{2,64}$/.test(v), 'Enter a valid UPI ID, like name@bank').optional(),
+    accountHolderName: z.string().trim().max(80).refine((v) => v === '' || v.length >= 2, 'Enter the account holder name').optional(),
+    accountNumber: z.string().trim().max(20).refine((v) => v === '' || /^\d{6,18}$/.test(v), 'Enter a valid account number').optional(),
+    ifsc: z.string().trim().toUpperCase().max(11).refine((v) => v === '' || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v), 'Enter a valid IFSC code').optional(),
   }),
 
   sellerProfileUpdate: z

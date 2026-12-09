@@ -52,6 +52,7 @@ router.patch(
 );
 router.post('/seller/avatar', requireSeller, sensitiveLimiter, uploadImage, sellerPortal.uploadAvatar);
 router.get('/seller/orders', requireSeller, sellerPortal.orders);
+router.patch('/seller/payout', requireSeller, sensitiveLimiter, validate(schemas.sellerPayoutUpdate), sellerPortal.updatePayout);
 router.get('/seller/tickets', requireSeller, sellerTickets.listMine);
 router.post('/seller/tickets', requireSeller, sensitiveLimiter, validate(schemas.ticketCreate), sellerTickets.create);
 router.post(

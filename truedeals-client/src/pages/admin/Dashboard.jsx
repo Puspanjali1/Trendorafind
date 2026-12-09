@@ -37,8 +37,12 @@ export default function Dashboard() {
       });
   }, []);
 
+  // Refreshes the visitor count every 15 seconds, so it stays live while the dashboard is open.
   useEffect(() => {
-    api('/admin/visits').then(setVisits).catch(() => setVisits({ today: 0 }));
+    const load = () => api('/admin/visits').then(setVisits).catch(() => {});
+    load();
+    const timer = setInterval(load, 15000);
+    return () => clearInterval(timer);
   }, []);
 
   if (error) {

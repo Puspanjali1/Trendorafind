@@ -18,7 +18,7 @@ export const CATEGORIES = [
   'Home',
   'Appliances',
   'Toys',
-  'Food',
+  'Health & Wellness',
   'Auto accessories',
   'Sports',
   'Furniture',
@@ -36,6 +36,11 @@ export const RETURN_STATUSES = ['Requested', 'Approved', 'Rejected', 'Returned']
 
 // Sizes offered for products in the Fashion category.
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL'];
+
+// Shoe and sleeper sizes (Fashion category).
+export const SHOE_SIZES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16'];
+
+export const ALL_SIZES = [...SIZES, ...SHOE_SIZES];
 
 // Each color of a product can have up to this many photos.
 export const MAX_COLOR_IMAGES = 7;

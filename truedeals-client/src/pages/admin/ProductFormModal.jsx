@@ -5,7 +5,7 @@ import Modal from '../../components/Modal.jsx';
 import Field from '../../components/Field.jsx';
 import { api } from '../../lib/api.js';
 import { PRODUCT_CATEGORIES } from '../../lib/categories.js';
-import { SIZE_OPTIONS } from '../../lib/sizes.js';
+import { SHOE_SIZE_OPTIONS, SIZE_OPTIONS } from '../../lib/sizes.js';
 
 const MAX_PHOTOS = 7;
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -183,8 +183,9 @@ export default function ProductFormModal({ product, onClose, onSaved }) {
         </div>
 
         {isFashion && (
+          <div className="space-y-5">
           <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium text-neutral-800">Available sizes</legend>
+            <legend className="mb-1 text-sm font-medium text-neutral-800">Clothing sizes</legend>
             <div className="flex flex-wrap gap-2">
               {SIZE_OPTIONS.map((s) => (
                 <label
@@ -199,6 +200,23 @@ export default function ProductFormModal({ product, onClose, onSaved }) {
               ))}
             </div>
           </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-sm font-medium text-neutral-800">Shoe and sleeper sizes</legend>
+            <div className="flex flex-wrap gap-2">
+              {SHOE_SIZE_OPTIONS.map((s) => (
+                <label
+                  key={s}
+                  className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm ${
+                    sizes.includes(s) ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 text-neutral-800'
+                  }`}
+                >
+                  <input type="checkbox" className="sr-only" checked={sizes.includes(s)} onChange={() => toggleSize(s)} />
+                  {s}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          </div>
         )}
 
         <fieldset className="space-y-4">

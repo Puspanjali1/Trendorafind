@@ -17,6 +17,12 @@ export function toSellerView(s) {
     email: s.email,
     slug: s.slug,
     avatarUrl: s.avatarUrl ?? '',
+    payout: {
+      upiId: s.payout?.upiId ?? '',
+      accountHolderName: s.payout?.accountHolderName ?? '',
+      accountNumber: s.payout?.accountNumber ?? '',
+      ifsc: s.payout?.ifsc ?? '',
+    },
     link: `${CLIENT_URL()}/${s.slug}`,
     createdAt: s.createdAt,
   };

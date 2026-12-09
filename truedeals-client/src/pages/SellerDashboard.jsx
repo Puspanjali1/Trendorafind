@@ -6,6 +6,7 @@ import Field from '../components/Field.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import OrderTimeline from '../components/OrderTimeline.jsx';
+import PayoutForm from '../components/PayoutForm.jsx';
 import TicketBadge from '../components/TicketBadge.jsx';
 import { api } from '../lib/api.js';
 import { formatDateTime, formatINR } from '../lib/format.js';
@@ -347,6 +348,8 @@ export default function SellerDashboard() {
             })}
           </ul>
         </section>
+
+        <PayoutForm seller={seller} onSaved={setSeller} />
 
         <form onSubmit={saveDetails} noValidate className="card grid gap-4 p-5 sm:grid-cols-2">
           <div className="sm:col-span-2">

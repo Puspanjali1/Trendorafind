@@ -10,6 +10,13 @@ const sellerSchema = new mongoose.Schema(
     slug: { type: String, required: true, unique: true, index: true },
     avatarUrl: { type: String, default: '' },
     avatarFileId: { type: String, default: '' },
+    // Where the admin sends payments to this seller: a UPI ID, or bank account details.
+    payout: {
+      upiId: { type: String, default: '' },
+      accountHolderName: { type: String, default: '' },
+      accountNumber: { type: String, default: '' },
+      ifsc: { type: String, default: '' },
+    },
   },
   { timestamps: true }
 );

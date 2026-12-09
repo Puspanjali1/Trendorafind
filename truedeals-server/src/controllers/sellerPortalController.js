@@ -96,3 +96,16 @@ export async function orders(req, res) {
     }))
   );
 }
+
+// PATCH /api/seller/payout  body: { upiId, accountHolderName, accountNumber, ifsc } (empty clears a field)
+export async function updatePayout(req, res) {
+  const seller = await Seller.findById(req.seller.id);
+  if (!seller) return res.status(401).json({ message: 'Please log in to continue' });
+
+  const data = req.validated;
+  for (const key of ['upiId', 'accountHolderName', 'accountNumber', 'ifsc']) {
+    if (data[key] !== undefined) seller.payout[key] = data[key];
+  }
+  await seller.save();
+  res.json({ ...toSellerView(seller), stats: await statsFor(seller._id) });
+}
