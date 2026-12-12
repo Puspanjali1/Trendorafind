@@ -15,6 +15,7 @@ import * as cart from './controllers/cartController.js';
 import * as voice from './controllers/voiceController.js';
 import * as tickets from './controllers/ticketController.js';
 import * as adminCustomers from './controllers/adminCustomerController.js';
+import * as promo from './controllers/promoController.js';
 import * as site from './controllers/siteController.js';
 import * as sellers from './controllers/sellerController.js';
 import * as sellerPortal from './controllers/sellerPortalController.js';
@@ -84,6 +85,8 @@ router.patch(
   cart.setQuantity
 );
 router.delete('/cart/items/:lineId', cartLimiter, cart.requireCartId, cart.removeItem);
+router.post('/cart/promo', cartLimiter, cart.requireCartId, validate(schemas.promoApply), cart.applyPromo);
+router.delete('/cart/promo', cartLimiter, cart.requireCartId, cart.removePromo);
 
 // ---------- Customer accounts ----------
 router.post('/auth/signup', loginLimiter, validate(schemas.customerSignup), customerAuth.signup);
@@ -213,6 +216,11 @@ router.patch(
   validate(schemas.ticketStatus),
   tickets.setStatus
 );
+
+router.get('/admin/promo-codes', requireAdmin, promo.list);
+router.post('/admin/promo-codes', requireAdmin, validate(schemas.promoCreate), promo.create);
+router.patch('/admin/promo-codes/:id', requireAdmin, validate(schemas.promoUpdate), promo.update);
+router.delete('/admin/promo-codes/:id', requireAdmin, promo.remove);
 
 router.get('/admin/customers', requireAdmin, adminCustomers.list);
 router.patch(

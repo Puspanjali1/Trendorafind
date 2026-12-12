@@ -23,12 +23,40 @@ export default function Cart() {
   const [authOpen, setAuthOpen] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
+  const [promoInput, setPromoInput] = useState('');
+  const [applyingPromo, setApplyingPromo] = useState(false);
 
   // Single item orders remove that line from the cart after the order is placed.
   function closeSingleOrder() {
     if (placedLineId) removeItem(placedLineId);
     setPlacedLineId(null);
     setOrdering(null);
+  }
+
+  async function applyPromo(e) {
+    e.preventDefault();
+    const code = promoInput.trim();
+    if (!code) return;
+    setApplyingPromo(true);
+    try {
+      await api('/cart/promo', { method: 'POST', headers: cartHeaders(), body: { code } });
+      setPromoInput('');
+      toast.success('Promo code applied');
+      refresh();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setApplyingPromo(false);
+    }
+  }
+
+  async function removePromo() {
+    try {
+      await api('/cart/promo', { method: 'DELETE', headers: cartHeaders() });
+      refresh();
+    } catch (err) {
+      toast.error(err.message);
+    }
   }
 
   async function placeAllOrders() {
@@ -148,15 +176,56 @@ export default function Cart() {
 
             <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit">
               <div className="card p-5">
-                <h2 className="text-base font-semibold text-neutral-900">Summary</h2>
+                <h2 className="text-base font-semibold text-neutral-900">Promo code</h2>
+                {cart.promo ? (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                    <span>
+                      <span className="font-mono font-semibold">{cart.promo.code}</span> applied · you save {formatINR(cart.discount)}
+                    </span>
+                    <button type="button" onClick={removePromo} className="flex-shrink-0 text-xs font-medium underline">
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={applyPromo} className="mt-3 flex gap-2">
+                    <input
+                      className="input uppercase"
+                      placeholder="Enter promo code"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value)}
+                      autoComplete="off"
+                    />
+                    <button type="submit" className="btn-secondary flex-shrink-0" disabled={applyingPromo || !promoInput.trim()}>
+                      {applyingPromo ? 'Checking…' : 'Apply'}
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              <div className="card p-5">
+                <h2 className="text-base font-semibold text-neutral-900">Payment summary</h2>
                 <dl className="mt-4 space-y-2 text-sm">
                   <div className="flex justify-between">
                     <dt className="text-neutral-600">Items</dt>
                     <dd>{cart.count}</dd>
                   </div>
-                  <div className="flex justify-between border-t border-neutral-200 pt-3 text-base font-semibold">
-                    <dt>Total</dt>
+                  <div className="flex justify-between">
+                    <dt className="text-neutral-600">Subtotal</dt>
                     <dd>{formatINR(cart.total)}</dd>
+                  </div>
+                  {cart.discount > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <dt>Promo discount</dt>
+                      <dd>− {formatINR(cart.discount)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <dt className="text-neutral-600">Delivery</dt>
+                    <dd className="font-medium text-emerald-700">FREE</dd>
+                  </div>
+                  <div className="flex justify-between border-t border-neutral-200 pt-3 text-base font-semibold">
+                    <dt>Total payable</dt>
+                    <dd>{formatINR(cart.payable ?? cart.total)}</dd>
                   </div>
                 </dl>
 
@@ -175,12 +244,7 @@ export default function Cart() {
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  className="btn-primary mt-5 w-full"
-                  onClick={placeAllOrders}
-                  disabled={placing}
-                >
+                <button type="button" className="btn-primary mt-5 w-full" onClick={placeAllOrders} disabled={placing}>
                   {!customer ? 'Log in to place order' : placing ? 'Placing order…' : 'Place all orders'}
                 </button>
               </div>

@@ -3,6 +3,7 @@ import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
 import { CART_MAX_QTY } from '../utils/constants.js';
 import { normalizedColors, resolveVariant } from '../utils/variants.js';
+import { discountFor, findUsablePromo } from '../utils/promo.js';
 
 const CART_ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -26,7 +27,7 @@ function imageFor(product, colorName) {
 async function buildView(cartId) {
   const cart = await Cart.findOne({ cartId }).lean();
   const lines = cart?.items ?? [];
-  if (lines.length === 0) return { items: [], count: 0, total: 0 };
+  if (lines.length === 0) return { items: [], count: 0, total: 0, promo: null, discount: 0, payable: 0 };
 
   const products = await Product.find({ _id: { $in: lines.map((l) => l.productId) } }).lean();
   const byId = new Map(products.map((p) => [String(p._id), p]));
@@ -58,10 +59,28 @@ async function buildView(cartId) {
     await Cart.updateOne({ cartId }, { $set: { items: kept } });
   }
 
+  const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
+
+  // Re-check the applied promo code on every view, so an expired or used code drops off on its own.
+  let promo = null;
+  let discount = 0;
+  if (cart?.promoCode) {
+    const result = await findUsablePromo(cart.promoCode);
+    if (result.promo) {
+      discount = discountFor(result.promo, subtotal);
+      promo = { code: result.promo.code, discountAmount: result.promo.discountAmount };
+    } else {
+      await Cart.updateOne({ cartId }, { $set: { promoCode: '' } });
+    }
+  }
+
   return {
     items,
     count: items.reduce((sum, i) => sum + i.quantity, 0),
-    total: items.reduce((sum, i) => sum + i.lineTotal, 0),
+    total: subtotal,
+    promo,
+    discount,
+    payable: subtotal - discount,
   };
 }
 
@@ -143,5 +162,19 @@ export async function removeItem(req, res) {
     { cartId: req.cartId },
     { $pull: { items: { _id: new mongoose.Types.ObjectId(lineId) } } }
   );
+  res.json(await buildView(req.cartId));
+}
+
+// POST /api/cart/promo  body: { code }
+export async function applyPromo(req, res) {
+  const result = await findUsablePromo(req.validated.code);
+  if (result.error) return res.status(400).json({ message: result.error });
+  await Cart.updateOne({ cartId: req.cartId }, { $set: { promoCode: result.promo.code } }, { upsert: true });
+  res.json(await buildView(req.cartId));
+}
+
+// DELETE /api/cart/promo
+export async function removePromo(req, res) {
+  await Cart.updateOne({ cartId: req.cartId }, { $set: { promoCode: '' } });
   res.json(await buildView(req.cartId));
 }

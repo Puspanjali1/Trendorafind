@@ -2,6 +2,8 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import Cart from '../models/Cart.js';
 import Seller from '../models/Seller.js';
+import PromoCode from '../models/PromoCode.js';
+import { discountFor, findUsablePromo } from '../utils/promo.js';
 import Customer from '../models/Customer.js';
 import { generateOrderId } from '../utils/orderId.js';
 import { resolveVariant } from '../utils/variants.js';
@@ -73,7 +75,9 @@ async function sellerForOrder(referralSlug, customer) {
   return null;
 }
 
-async function placeOrder(customer, items, sellerId = null) {
+async function placeOrder(customer, items, sellerId = null, pricing = {}) {
+  const discountAmount = pricing.discountAmount ?? 0;
+  const subtotal = summarize(items).totalPrice;
   return createWithUniqueId({
     customerId: customer._id,
     sellerId,
@@ -84,6 +88,9 @@ async function placeOrder(customer, items, sellerId = null) {
     items,
     status: 'Ordered',
     ...summarize(items),
+    totalPrice: subtotal - discountAmount,
+    promoCode: pricing.promoCode ?? '',
+    discountAmount,
   });
 }
 
@@ -240,8 +247,35 @@ export async function createFromCart(req, res) {
   }
 
   const sellerId = await sellerForOrder(req.body?.referralSlug, customer);
-  const order = await placeOrder(customer, items, sellerId);
-  await Cart.updateOne({ cartId }, { $set: { items: [] } });
+  // Apply the promo code the customer chose. A "use only once" code is used up here, once.
+  const subtotal = items.reduce((sum, i) => sum + i.priceAtPurchase * i.quantity, 0);
+  let promo = null;
+  let discount = 0;
+  if (cart.promoCode) {
+    const result = await findUsablePromo(cart.promoCode);
+    if (result.error) {
+      return res.status(409).json({ message: `${result.error}. Remove it from your cart to continue.` });
+    }
+    promo = result.promo;
+    discount = discountFor(promo, subtotal);
+    const now = new Date();
+    const claim = promo.singleUse
+      ? await PromoCode.updateOne({ _id: promo._id, usedCount: 0 }, { $inc: { usedCount: 1 }, $set: { lastUsedAt: now } })
+      : await PromoCode.updateOne({ _id: promo._id, expiresAt: { $gt: now } }, { $inc: { usedCount: 1 }, $set: { lastUsedAt: now } });
+    if (claim.modifiedCount !== 1) {
+      return res.status(409).json({ message: 'This promo code is no longer valid. Remove it to continue.' });
+    }
+  }
+
+  let order;
+  try {
+    order = await placeOrder(customer, items, sellerId, { promoCode: promo?.code ?? '', discountAmount: discount });
+  } catch (err) {
+    // The order failed, so give the promo code back.
+    if (promo) await PromoCode.updateOne({ _id: promo._id }, { $inc: { usedCount: -1 } });
+    throw err;
+  }
+  await Cart.updateOne({ cartId }, { $set: { items: [], promoCode: '' } });
 
   res.status(201).json(receipt(order));
 }

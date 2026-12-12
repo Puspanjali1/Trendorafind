@@ -37,6 +37,8 @@ const orderSchema = new mongoose.Schema(
     mobileNumber: { type: String, required: true, index: true },
     address: { type: String, required: true, trim: true },
     pincode: { type: String, default: '' },
+    promoCode: { type: String, default: '' },
+    discountAmount: { type: Number, default: 0, min: 0 },
 
     items: { type: [itemSchema], default: [] },
 

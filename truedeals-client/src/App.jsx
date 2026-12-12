@@ -22,6 +22,7 @@ import Tickets from './pages/admin/Tickets.jsx';
 import Customers from './pages/admin/Customers.jsx';
 import SiteSettings from './pages/admin/SiteSettings.jsx';
 import Sellers from './pages/admin/Sellers.jsx';
+import PromoCodes from './pages/admin/PromoCodes.jsx';
 import { api } from './lib/api.js';
 import { saveReferral, slugFromPath } from './lib/referral.js';
 
@@ -61,6 +62,7 @@ function ShopRoutes({ location }) {
           <Route path="orders" element={<Orders />} />
           <Route path="customers" element={<Customers />} />
           <Route path="sellers" element={<Sellers />} />
+          <Route path="promo" element={<PromoCodes />} />
           <Route path="tickets" element={<Tickets />} />
           <Route path="returns" element={<Returns />} />
           <Route path="banners" element={<Banners />} />

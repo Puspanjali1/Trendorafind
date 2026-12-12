@@ -6,6 +6,8 @@ import { CART_MAX_QTY } from '../utils/constants.js';
 const cartSchema = new mongoose.Schema(
   {
     cartId: { type: String, required: true, unique: true },
+    // The promo code the customer applied in the cart. Checked again when the order is placed.
+    promoCode: { type: String, default: '' },
     items: [
       {
         productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },

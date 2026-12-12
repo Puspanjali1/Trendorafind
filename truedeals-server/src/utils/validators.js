@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PROMO_VALIDITY_VALUES } from './promo.js';
 import {
   ORDER_STATUSES,
   ADMIN_SETTABLE_STATUSES,
@@ -274,6 +275,28 @@ export const schemas = {
     text: z.string().trim().max(200, 'Keep the marquee under 200 characters'),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid color'),
     enabled: z.preprocess((v) => v === true || v === 'true', z.boolean()),
+  }),
+
+  promoCreate: z.object({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(3, 'Promo code must be at least 3 characters')
+      .max(20, 'Promo code is too long')
+      .regex(/^[A-Z0-9_-]+$/, 'Use only letters, numbers, - or _'),
+    discount: z.coerce.number().int('Enter a whole rupee amount').min(1, 'Discount must be at least Rs 1').max(100000),
+    validity: z.enum(PROMO_VALIDITY_VALUES, { errorMap: () => ({ message: 'Choose how long the code works' }) }),
+  }),
+
+  promoUpdate: z.object({
+    code: z.string().trim().toUpperCase().min(3).max(20).regex(/^[A-Z0-9_-]+$/, 'Use only letters, numbers, - or _').optional(),
+    discount: z.coerce.number().int().min(1).max(100000).optional(),
+    validity: z.enum(PROMO_VALIDITY_VALUES).optional(),
+  }),
+
+  promoApply: z.object({
+    code: z.string().trim().min(1, 'Enter a promo code').max(20),
   }),
 
   musicUpdate: z.object({
